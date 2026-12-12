@@ -1,6 +1,7 @@
 import { and, gte, lt, sql } from "drizzle-orm";
 
 import { db } from "@/db";
+import { getFeedUsedByMonth } from "@/data/get-feed-used";
 import { eggProductionTable } from "@/db/schema";
 import type { MonthlyProduction } from "@/actions/get-dashboard-monthly-production-by-year";
 
@@ -10,13 +11,14 @@ export async function getMonthlyProductionByYear(
   const startDate = new Date(year, 0, 1);
   const endDate = new Date(year + 1, 0, 1);
 
+  const feedByMonth = await getFeedUsedByMonth(year);
+
   const rows = await db
     .select({
       month: sql<string>`to_char(${eggProductionTable.date}, 'MM')`,
       traysProduced: sql<number>`sum(${eggProductionTable.traysProduced})::int`,
       eggsLeftover: sql<number>`sum(${eggProductionTable.eggsLeftover})::int`,
       crackedEggs: sql<number>`sum(${eggProductionTable.crackedEggs})::int`,
-      feedUsed: sql<number>`sum(${eggProductionTable.feedUsed})::int`,
       deadBirds: sql<number>`sum(${eggProductionTable.deadBirds})::int`,
     })
     .from(eggProductionTable)
@@ -35,7 +37,7 @@ export async function getMonthlyProductionByYear(
     traysProduced: row.traysProduced ?? 0,
     eggsLeftover: row.eggsLeftover ?? 0,
     crackedEggs: row.crackedEggs ?? 0,
-    feedUsed: row.feedUsed ?? 0,
+    feedUsed: feedByMonth.get(String(Number(row.month))) ?? 0,
     deadBirds: row.deadBirds ?? 0,
   }));
 }

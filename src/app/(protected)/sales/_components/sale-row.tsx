@@ -84,8 +84,9 @@ export function SaleRow({ sale, bankAccounts }: SaleRowProps) {
       currency: "BRL",
     }).format(cents / 100);
 
+  // Coluna date chega como meia-noite UTC: formatar em UTC evita mostrar o dia anterior
   const formatDate = (date: Date | string) =>
-    new Date(date).toLocaleDateString("pt-BR");
+    new Date(date).toLocaleDateString("pt-BR", { timeZone: "UTC" });
 
   return (
     <>
@@ -93,7 +94,6 @@ export function SaleRow({ sale, bankAccounts }: SaleRowProps) {
         <TableCell className="font-medium">#{sale.invoiceNumber}</TableCell>
         <TableCell>{formatDate(sale.date)}</TableCell>
         <TableCell>{sale.customer?.name ?? "—"}</TableCell>
-        <TableCell>{sale.warehouse.name}</TableCell>
         <TableCell className="text-center">{sale.traysSold}</TableCell>
         <TableCell>{formatCurrency(sale.pricePerTrayInCents)}</TableCell>
         <TableCell className="font-medium">
@@ -125,18 +125,15 @@ export function SaleRow({ sale, bankAccounts }: SaleRowProps) {
                   Ver nota fiscal
                 </a>
               </DropdownMenuItem>
-              {sale.status !== "paid" &&
-                sale.paymentMethod === "crediary" && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onClick={() => setPaymentDialogOpen(true)}
-                    >
-                      <CurrencyDollarIcon className="mr-2" />
-                      Registrar pagamento
-                    </DropdownMenuItem>
-                  </>
-                )}
+              {sale.status !== "paid" && sale.paymentMethod === "crediary" && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setPaymentDialogOpen(true)}>
+                    <CurrencyDollarIcon className="mr-2" />
+                    Registrar pagamento
+                  </DropdownMenuItem>
+                </>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 className="text-destructive"
@@ -153,7 +150,9 @@ export function SaleRow({ sale, bankAccounts }: SaleRowProps) {
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Excluir venda #{sale.invoiceNumber}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Excluir venda #{sale.invoiceNumber}?
+            </AlertDialogTitle>
             <AlertDialogDescription>
               Esta ação não pode ser desfeita. Os efeitos na conta bancária e no
               estoque serão revertidos.

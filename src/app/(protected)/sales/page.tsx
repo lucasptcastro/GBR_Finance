@@ -4,10 +4,7 @@ import { AddSaleButton } from "./_components/add-sale-button";
 import { SalesTable } from "./_components/sales-table";
 
 export default async function SalesPage() {
-  const [sales, formData] = await Promise.all([
-    getSales(),
-    getSaleFormData(),
-  ]);
+  const [sales, formData] = await Promise.all([getSales(), getSaleFormData()]);
 
   return (
     <div className="flex flex-col gap-6 p-6">

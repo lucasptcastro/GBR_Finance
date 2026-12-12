@@ -46,7 +46,7 @@ export function TopBuyingCustomersChart({
           </div>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-muted-foreground text-sm">
             Nenhuma venda registrada.
           </p>
         </CardContent>
@@ -119,7 +119,10 @@ export function TopBuyingCustomersChart({
                         })}
                       </span>
                       <span className="text-muted-foreground ml-2">
-                        ({(item?.payload as { salesCount?: number })?.salesCount ?? 0} vendas)
+                        (
+                        {(item?.payload as { salesCount?: number })
+                          ?.salesCount ?? 0}{" "}
+                        vendas)
                       </span>
                     </>
                   )}
@@ -128,7 +131,11 @@ export function TopBuyingCustomersChart({
             />
             <Bar dataKey="totalAmountInCents" radius={4}>
               {chartData.map((entry) => (
-                <Cell key={entry.name} fill="var(--primary)" fillOpacity={0.85} />
+                <Cell
+                  key={entry.name}
+                  fill="var(--primary)"
+                  fillOpacity={0.85}
+                />
               ))}
               <LabelList
                 dataKey="totalAmountInCents"
@@ -136,7 +143,7 @@ export function TopBuyingCustomersChart({
                 formatter={(v: unknown) =>
                   `R$${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`
                 }
-                className="text-xs fill-foreground"
+                className="fill-foreground text-xs"
               />
             </Bar>
           </BarChart>

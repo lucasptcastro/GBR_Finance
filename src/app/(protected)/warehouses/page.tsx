@@ -23,10 +23,6 @@ import { auth } from "@/lib/auth";
 import { RangeDatePicker } from "../_components/range-date-picker";
 import { AddWarehouseButton } from "./_components/add-warehouse-button";
 import { BirdsSummaryCard } from "./_components/birds-summary-card";
-import { EggsProductionSummaryCard } from "./_components/eggs-production-summary-card";
-import { EggsStockSummaryCard } from "./_components/eggs-stock-summary-card";
-import { FeedBagsSummaryCard } from "./_components/feed-bags-summary-card";
-import { FeedPerBirdSummaryCard } from "./_components/feed-per-bird-summary-card";
 import { WarehouseSelector } from "./_components/warehouse-selector";
 import { WarehousesTable } from "./_components/warehouses-table";
 import { getWarehouseSummaryByDateRange } from "./_data/get-warehouse-summary-by-date-range";
@@ -66,6 +62,10 @@ export default async function WarehousesPage({
     if (to) params.set("to", to);
     redirect(`/warehouses?${params.toString()}`);
   }
+
+  const selectedWarehouseName = warehousesList.find(
+    (w) => w.id === warehouse,
+  )?.name;
 
   const summary = warehouse
     ? await getWarehouseSummaryByDateRange(warehouse, from, to)
@@ -111,28 +111,18 @@ export default async function WarehousesPage({
       <PageContent>
         {warehouse && summary && (
           <div className="mb-6 grid w-full grid-cols-1 gap-6 min-[500px]:grid-cols-2 min-[750px]:grid-cols-3 min-[1100px]:grid-cols-4 min-[1400px]:grid-cols-5">
-            <FeedBagsSummaryCard
-              feedBagsRemaining={summary.feedBagsRemaining}
-              totalFeedBagsRegistered={summary.totalFeedBagsRegistered}
-            />
-            <FeedPerBirdSummaryCard
-              feedKgPerBird={summary.feedKgPerBird}
-              totalFeedUsed={summary.totalFeedUsed}
-              birdsForFeedRate={summary.birdsForFeedRate}
-            />
-            <BirdsSummaryCard
-              birdsAvailable={summary.birdsAvailable}
-              totalBirdsRegistered={summary.totalBirdsRegistered}
-              mortalityPercentage={summary.mortalityPercentage}
-            />
-            <EggsProductionSummaryCard
-              totalEggs={summary.totalEggs}
-              approximateTrays={summary.approximateTrays}
-            />
-            <EggsStockSummaryCard
-              stockEggs={summary.stockEggs}
-              stockTrays={summary.stockTrays}
-            />
+            {/* Aves do galpão selecionado. Ração e ovos ficam no Estoque. */}
+            <div className="flex flex-col gap-2">
+              <p className="text-muted-foreground text-xs font-medium uppercase">
+                {selectedWarehouseName ?? "Galpão selecionado"}
+              </p>
+              <BirdsSummaryCard
+                birdsAvailable={summary.birdsAvailable}
+                totalBirdsRegistered={summary.totalBirdsRegistered}
+                deadBirdsInPeriod={summary.deadBirdsInPeriod}
+                mortalityPercentage={summary.mortalityPercentage}
+              />
+            </div>
           </div>
         )}
 

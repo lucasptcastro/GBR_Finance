@@ -36,8 +36,7 @@ import { getCrediaryEvolutionByYear } from "./_data/get-crediary-evolution-by-ye
 import { getSalesByDayOfWeek } from "./_data/get-sales-by-day-of-week";
 import { getInactiveCustomers } from "./_data/get-inactive-customers";
 import { getSalesTicketDistribution } from "./_data/get-sales-ticket-distribution";
-import { getWarehouses } from "../warehouses/_data/get-warehouses";
-import { getProductionByWarehouse } from "./_data/get-production-by-warehouse";
+import { getBirdsByWarehouse } from "./_data/get-birds-by-warehouse";
 import { DashboardCharts } from "./_components/dashboard-charts";
 import { DashboardSalesCharts } from "./_components/dashboard-sales-charts";
 import { SalesSummaryCards } from "./_components/sales-summary-cards";
@@ -95,10 +94,9 @@ export default async function DashboardPage({
 
   const [
     monthlyProductionData,
-    warehousesData,
     productionSummary,
     productionCompareSummary,
-    productionByWarehouse,
+    birdsByWarehouse,
     monthlySalesData,
     salesSummary,
     topCrediaryCustomers,
@@ -111,13 +109,12 @@ export default async function DashboardPage({
     salesTicketDistribution,
   ] = await Promise.all([
     getMonthlyProductionByYear(currentYear),
-    getWarehouses(),
     getProductionSummaryByDateRange(from, to),
     getProductionSummaryByDateRange(
       prodCompareFrom || defaultProdCompareFrom,
       prodCompareTo || defaultProdCompareTo,
     ),
-    getProductionByWarehouse(from, to),
+    getBirdsByWarehouse(from, to),
     getMonthlySalesByYear(currentYear),
     getSalesSummaryByDateRange(
       salesFrom,
@@ -134,8 +131,6 @@ export default async function DashboardPage({
     getInactiveCustomers(),
     getSalesTicketDistribution(salesFrom, salesTo),
   ]);
-
-  const warehouses = warehousesData.map(({ id, name }) => ({ id, name }));
 
   const productionCards = [
     {
@@ -259,8 +254,7 @@ export default async function DashboardPage({
                 <DashboardCharts
                   monthlyProductionData={monthlyProductionData}
                   startFrom={String(currentYear)}
-                  warehouses={warehouses}
-                  productionByWarehouse={productionByWarehouse}
+                  birdsByWarehouse={birdsByWarehouse}
                 />
               </div>
             </TabsContent>

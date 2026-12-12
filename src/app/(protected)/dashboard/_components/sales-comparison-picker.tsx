@@ -44,7 +44,9 @@ interface SalesComparisonPickerProps {
   compact?: boolean;
 }
 
-export function SalesComparisonPicker({ compact = false }: SalesComparisonPickerProps) {
+export function SalesComparisonPicker({
+  compact = false,
+}: SalesComparisonPickerProps) {
   const [open, setOpen] = useState(false);
 
   const [salesFrom, setSalesFrom] = useQueryState(
@@ -125,9 +127,7 @@ export function SalesComparisonPicker({ compact = false }: SalesComparisonPicker
               size="icon"
               className={cn(
                 "h-8 w-8",
-                hasCustomRange
-                  ? "text-primary"
-                  : "text-muted-foreground",
+                hasCustomRange ? "text-primary" : "text-muted-foreground",
               )}
               title="Comparar períodos"
             >
@@ -198,10 +198,7 @@ export function SalesComparisonPicker({ compact = false }: SalesComparisonPicker
         <Button
           variant="ghost"
           size="icon"
-          className={cn(
-            "h-8 w-8 text-muted-foreground",
-            compact && "h-6 w-6",
-          )}
+          className={cn("text-muted-foreground h-8 w-8", compact && "h-6 w-6")}
           onClick={handleReset}
           title="Limpar filtro"
         >

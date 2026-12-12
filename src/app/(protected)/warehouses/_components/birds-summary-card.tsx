@@ -10,12 +10,14 @@ import {
 interface BirdsSummaryCardProps {
   birdsAvailable: number;
   totalBirdsRegistered: number;
+  deadBirdsInPeriod: number;
   mortalityPercentage: number;
 }
 
 export function BirdsSummaryCard({
   birdsAvailable,
   totalBirdsRegistered,
+  deadBirdsInPeriod,
   mortalityPercentage,
 }: BirdsSummaryCardProps) {
   return (
@@ -54,6 +56,13 @@ export function BirdsSummaryCard({
           Total cadastrado:{" "}
           <span className="text-foreground font-medium">
             {totalBirdsRegistered.toLocaleString("pt-BR")}
+          </span>
+        </p>
+        <p className="text-muted-foreground flex items-center gap-1 text-sm">
+          <Skull className="size-3.5" />
+          Mortas no período:{" "}
+          <span className="text-foreground font-medium">
+            {deadBirdsInPeriod.toLocaleString("pt-BR")}
           </span>
         </p>
       </CardContent>

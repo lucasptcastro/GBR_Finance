@@ -25,6 +25,7 @@ import { getRole } from "@/data/get-role";
 import { auth } from "@/lib/auth";
 
 import { DataTable } from "../_components/data-table";
+import { RangeDatePicker } from "../_components/range-date-picker";
 import { SummaryCard } from "../_components/summary-card";
 import { AddSupplierButton } from "./_components/add-supplier-button";
 import { supplierColumns } from "./_components/table-columns";
@@ -190,7 +191,7 @@ export default async function SuppliersPage({
           <PageActions>
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
               <div className="flex w-full flex-wrap gap-2 sm:flex-nowrap">
-                {/* <RangeDatePicker defaultRange="year" /> */}
+                <RangeDatePicker defaultRange="year" />
               </div>
 
               <AddSupplierButton />

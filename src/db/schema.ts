@@ -12,6 +12,8 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import type { SystemUpdateItem } from "@/lib/system-update-content";
+
 export const transactionTypeEnum = pgEnum("transaction_type", [
   "deposit", // depósito
   "expense", // despesa
@@ -101,6 +103,21 @@ export const saleStatusEnum = pgEnum("sale_status", [
   "pending", // aguardando pagamento (crediário)
   "partially_paid", // parcialmente pago (crediário)
   "paid", // pago
+]);
+
+export const stockItemCategoryEnum = pgEnum("stock_item_category", [
+  "egg_tray", // bandeja de ovos (item do sistema)
+  "feed", // ração
+  "packaging", // embalagem (bandeja vazia, filme, rótulo)
+  "other", // outros
+]);
+
+export const stockMovementSourceEnum = pgEnum("stock_movement_source", [
+  "initial", // saldo inicial do cadastro
+  "purchase", // entrada / compra
+  "sale", // venda
+  "production", // acompanhamento de produção
+  "adjustment", // ajuste manual
 ]);
 
 /* -------------------------------------------------------------------------- */
@@ -352,7 +369,8 @@ export const bankAccountsRelations = relations(
 export const systemUpdatesTable = pgTable("system_updates", {
   id: uuid("id").primaryKey().defaultRandom(),
   version: text("version").notNull(),
-  description: json("description").$type<string[]>().notNull(),
+  // Itens do modal de novidades: ícone (nome da lista fechada) + texto
+  description: json("description").$type<SystemUpdateItem[]>().notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")
     .defaultNow()
@@ -371,21 +389,15 @@ export const eggProductionTable = pgTable(
     traysProduced: integer("trays_produced").notNull().default(0),
     eggsLeftover: integer("eggs_leftover").notNull().default(0),
     crackedEggs: integer("cracked_eggs").notNull().default(0),
-    feedUsed: integer("feed_used").notNull().default(0),
+    // Total do dia; a divisão por galpão fica em dead_birds_by_warehouse
     deadBirds: integer("dead_birds").notNull().default(0),
-    warehouseId: uuid("warehouse_id").references(() => warehousesTable.id, {
-      onDelete: "set null",
-    }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
   (table) => ({
-    dateWarehouseUnique: uniqueIndex("egg_production_date_warehouse_unique").on(
-      table.date,
-      table.warehouseId,
-    ),
+    dateUnique: uniqueIndex("egg_production_date_unique").on(table.date),
   }),
 );
 
@@ -413,10 +425,44 @@ export const warehousesRelations = relations(
       references: [userTable.id],
     }),
     batches: many(birdBatchesTable),
-    feedBags: many(feedBagsTable),
-    eggSales: many(eggSalesTable),
-    sales: many(salesTable),
-    eggStockAdjustments: many(eggStockAdjustmentsTable),
+    deadBirds: many(deadBirdsByWarehouseTable),
+  }),
+);
+
+/* -------------------------------------------------------------------------- */
+/*                          Dead Birds by Warehouse                           */
+/* -------------------------------------------------------------------------- */
+
+// Aves mortas do dia por galpão. O total do dia continua em
+// egg_production.dead_birds (soma destes registros), usado por dashboard e resumos.
+export const deadBirdsByWarehouseTable = pgTable(
+  "dead_birds_by_warehouse",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    date: date("date", { mode: "date" }).notNull(),
+    warehouseId: uuid("warehouse_id")
+      .notNull()
+      .references(() => warehousesTable.id, { onDelete: "cascade" }),
+    quantity: integer("quantity").notNull().default(0),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    dateWarehouseUnique: uniqueIndex(
+      "dead_birds_by_warehouse_date_warehouse_unique",
+    ).on(table.date, table.warehouseId),
+  }),
+);
+
+export const deadBirdsByWarehouseRelations = relations(
+  deadBirdsByWarehouseTable,
+  ({ one }) => ({
+    warehouse: one(warehousesTable, {
+      fields: [deadBirdsByWarehouseTable.warehouseId],
+      references: [warehousesTable.id],
+    }),
   }),
 );
 
@@ -454,68 +500,6 @@ export const birdBatchesRelations = relations(birdBatchesTable, ({ one }) => ({
 }));
 
 /* -------------------------------------------------------------------------- */
-/*                                 Feed Bags                                  */
-/* -------------------------------------------------------------------------- */
-
-export const feedBagsTable = pgTable("feed_bags", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  quantity: integer("quantity").notNull(),
-  date: date("date", { mode: "date" }).notNull(),
-  warehouseId: uuid("warehouse_id")
-    .notNull()
-    .references(() => warehousesTable.id, { onDelete: "cascade" }),
-  createdBy: text("created_by").references(() => userTable.id, {
-    onDelete: "set null",
-  }),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at")
-    .defaultNow()
-    .$onUpdate(() => new Date()),
-});
-
-export const feedBagsRelations = relations(feedBagsTable, ({ one }) => ({
-  warehouse: one(warehousesTable, {
-    fields: [feedBagsTable.warehouseId],
-    references: [warehousesTable.id],
-  }),
-  creator: one(userTable, {
-    fields: [feedBagsTable.createdBy],
-    references: [userTable.id],
-  }),
-}));
-
-/* -------------------------------------------------------------------------- */
-/*                                 Egg Sales                                  */
-/* -------------------------------------------------------------------------- */
-
-export const eggSalesTable = pgTable("egg_sales", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  date: date("date", { mode: "date" }).notNull(),
-  traysSold: integer("trays_sold").notNull(),
-  warehouseId: uuid("warehouse_id")
-    .notNull()
-    .references(() => warehousesTable.id, { onDelete: "cascade" }),
-  createdBy: text("created_by").references(() => userTable.id, {
-    onDelete: "set null",
-  }),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at")
-    .defaultNow()
-    .$onUpdate(() => new Date()),
-});
-
-export const eggSalesRelations = relations(eggSalesTable, ({ one }) => ({
-  warehouse: one(warehousesTable, {
-    fields: [eggSalesTable.warehouseId],
-    references: [warehousesTable.id],
-  }),
-  creator: one(userTable, {
-    fields: [eggSalesTable.createdBy],
-    references: [userTable.id],
-  }),
-}));
-
-/* -------------------------------------------------------------------------- */
 /*                                   Sales                                    */
 /* -------------------------------------------------------------------------- */
 
@@ -533,9 +517,6 @@ export const salesTable = pgTable("sales", {
   customerId: uuid("customer_id").references(() => peopleTable.id, {
     onDelete: "set null",
   }),
-  warehouseId: uuid("warehouse_id")
-    .notNull()
-    .references(() => warehousesTable.id, { onDelete: "cascade" }),
   bankAccountId: uuid("bank_account_id").references(
     () => bankAccountsTable.id,
     { onDelete: "set null" },
@@ -554,10 +535,6 @@ export const salesRelations = relations(salesTable, ({ one, many }) => ({
     fields: [salesTable.customerId],
     references: [peopleTable.id],
   }),
-  warehouse: one(warehousesTable, {
-    fields: [salesTable.warehouseId],
-    references: [warehousesTable.id],
-  }),
   bankAccount: one(bankAccountsTable, {
     fields: [salesTable.bankAccountId],
     references: [bankAccountsTable.id],
@@ -567,6 +544,7 @@ export const salesRelations = relations(salesTable, ({ one, many }) => ({
     references: [userTable.id],
   }),
   payments: many(salePaymentsTable),
+  stockMovements: many(stockMovementsTable),
 }));
 
 /* -------------------------------------------------------------------------- */
@@ -612,18 +590,22 @@ export const salePaymentsRelations = relations(
 );
 
 /* -------------------------------------------------------------------------- */
-/*                         Egg Stock Adjustments                              */
+/*                                   Stock                                    */
 /* -------------------------------------------------------------------------- */
 
-export const eggStockAdjustmentsTable = pgTable("egg_stock_adjustments", {
+// Itens do estoque global. O saldo não fica gravado aqui: é a soma de
+// stock_movements.quantity do item (única fonte de verdade).
+export const stockItemsTable = pgTable("stock_items", {
   id: uuid("id").primaryKey().defaultRandom(),
-  date: date("date", { mode: "date" }).notNull(),
-  quantity: integer("quantity").notNull(), // positivo = entrada, negativo = saída
-  reason: text("reason"),
-
-  warehouseId: uuid("warehouse_id")
-    .notNull()
-    .references(() => warehousesTable.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  unit: text("unit").notNull(), // saco, unidade, rolo, bandeja...
+  category: stockItemCategoryEnum("category").notNull().default("other"),
+  // Vira uma coluna de consumo diário no Acompanhamento
+  usedInProduction: boolean("used_in_production").notNull().default(false),
+  // Custo médio ponderado das entradas
+  unitCostInCents: integer("unit_cost_in_cents"),
+  // Itens criados pelo sistema (ex.: "egg_trays"); não podem ser excluídos
+  systemKey: text("system_key").unique(),
   createdBy: text("created_by").references(() => userTable.id, {
     onDelete: "set null",
   }),
@@ -633,15 +615,93 @@ export const eggStockAdjustmentsTable = pgTable("egg_stock_adjustments", {
     .$onUpdate(() => new Date()),
 });
 
-export const eggStockAdjustmentsRelations = relations(
-  eggStockAdjustmentsTable,
+export const stockItemsRelations = relations(
+  stockItemsTable,
+  ({ one, many }) => ({
+    creator: one(userTable, {
+      fields: [stockItemsTable.createdBy],
+      references: [userTable.id],
+    }),
+    movements: many(stockMovementsTable),
+    productionUsage: many(productionItemUsageTable),
+  }),
+);
+
+// Consumo diário de itens do estoque lançado no Acompanhamento
+export const productionItemUsageTable = pgTable(
+  "production_item_usage",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    date: date("date", { mode: "date" }).notNull(),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => stockItemsTable.id, { onDelete: "cascade" }),
+    quantity: integer("quantity").notNull().default(0),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    dateItemUnique: uniqueIndex("production_item_usage_date_item_unique").on(
+      table.date,
+      table.itemId,
+    ),
+  }),
+);
+
+export const productionItemUsageRelations = relations(
+  productionItemUsageTable,
   ({ one }) => ({
-    warehouse: one(warehousesTable, {
-      fields: [eggStockAdjustmentsTable.warehouseId],
-      references: [warehousesTable.id],
+    item: one(stockItemsTable, {
+      fields: [productionItemUsageTable.itemId],
+      references: [stockItemsTable.id],
+    }),
+  }),
+);
+
+// Histórico de entradas e saídas. quantity: positivo = entrada, negativo = saída.
+// Movimentos de venda e produção apontam para a origem e somem junto com ela.
+export const stockMovementsTable = pgTable("stock_movements", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  itemId: uuid("item_id")
+    .notNull()
+    .references(() => stockItemsTable.id, { onDelete: "cascade" }),
+  date: date("date", { mode: "date" }).notNull(),
+  quantity: integer("quantity").notNull(),
+  unitCostInCents: integer("unit_cost_in_cents"),
+  source: stockMovementSourceEnum("source").notNull(),
+  reason: text("reason"),
+
+  saleId: uuid("sale_id").references(() => salesTable.id, {
+    onDelete: "cascade",
+  }),
+  eggProductionId: uuid("egg_production_id")
+    .unique()
+    .references(() => eggProductionTable.id, { onDelete: "cascade" }),
+  productionUsageId: uuid("production_usage_id")
+    .unique()
+    .references(() => productionItemUsageTable.id, { onDelete: "cascade" }),
+
+  createdBy: text("created_by").references(() => userTable.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const stockMovementsRelations = relations(
+  stockMovementsTable,
+  ({ one }) => ({
+    item: one(stockItemsTable, {
+      fields: [stockMovementsTable.itemId],
+      references: [stockItemsTable.id],
+    }),
+    sale: one(salesTable, {
+      fields: [stockMovementsTable.saleId],
+      references: [salesTable.id],
     }),
     creator: one(userTable, {
-      fields: [eggStockAdjustmentsTable.createdBy],
+      fields: [stockMovementsTable.createdBy],
       references: [userTable.id],
     }),
   }),
@@ -662,6 +722,8 @@ export const userTable = pgTable("user", {
   roleId: uuid("role_id").references(() => rolesTable.id, {
     onDelete: "set null",
   }),
+  // Último "Continuar" no modal de novidades; nulo = nunca dispensou
+  lastSeenSystemUpdateAt: timestamp("last_seen_system_update_at"),
   createdAt: timestamp("created_at")
     .$defaultFn(() => /* @__PURE__ */ new Date())
     .notNull(),
@@ -720,11 +782,10 @@ export const userRelations = relations(userTable, ({ one, many }) => ({
   bankAccounts: many(bankAccountsTable),
   warehouses: many(warehousesTable),
   birdBatches: many(birdBatchesTable),
-  feedBags: many(feedBagsTable),
-  eggSales: many(eggSalesTable),
   sales: many(salesTable),
   salePayments: many(salePaymentsTable),
-  eggStockAdjustments: many(eggStockAdjustmentsTable),
+  stockItems: many(stockItemsTable),
+  stockMovements: many(stockMovementsTable),
   role: one(rolesTable, {
     fields: [userTable.roleId],
     references: [rolesTable.id],

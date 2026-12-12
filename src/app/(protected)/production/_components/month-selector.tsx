@@ -28,7 +28,11 @@ export function MonthSelector() {
   });
 
   const navigate = (offset: number) => {
-    const next = new Date(current.getFullYear(), current.getMonth() + offset, 1);
+    const next = new Date(
+      current.getFullYear(),
+      current.getMonth() + offset,
+      1,
+    );
     const key = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
     const params = new URLSearchParams(searchParams.toString());
     params.set("month", key);

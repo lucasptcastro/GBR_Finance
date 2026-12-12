@@ -10,7 +10,11 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { CaretDownIcon, CaretRightIcon, CurrencyDollarIcon } from "@phosphor-icons/react";
+import {
+  CaretDownIcon,
+  CaretRightIcon,
+  CurrencyDollarIcon,
+} from "@phosphor-icons/react";
 
 import type { CustomerCreditSummary } from "../_data/get-customers-credit";
 import { AddSalePaymentDialog } from "../../sales/_components/add-sale-payment-dialog";
@@ -52,7 +56,7 @@ export function CustomerCreditRow({
     <>
       <Collapsible open={isOpen} onOpenChange={setIsOpen} asChild>
         <>
-          <TableRow className="cursor-pointer hover:bg-muted/50">
+          <TableRow className="hover:bg-muted/50 cursor-pointer">
             <TableCell>
               <CollapsibleTrigger asChild>
                 <button className="flex items-center gap-2">
@@ -68,7 +72,7 @@ export function CustomerCreditRow({
             <TableCell className="text-center">{customer.salesCount}</TableCell>
             <TableCell>{formatCurrency(customer.totalOwedInCents)}</TableCell>
             <TableCell>{formatCurrency(customer.totalPaidInCents)}</TableCell>
-            <TableCell className="font-semibold text-destructive">
+            <TableCell className="text-destructive font-semibold">
               {formatCurrency(customer.remainingInCents)}
             </TableCell>
             <TableCell />
@@ -77,25 +81,26 @@ export function CustomerCreditRow({
           <CollapsibleContent asChild>
             <>
               {customer.pendingSales.map((sale) => (
-                <TableRow
-                  key={sale.id}
-                  className="bg-muted/20 text-sm"
-                >
+                <TableRow key={sale.id} className="bg-muted/20 text-sm">
                   <TableCell className="pl-10">
-                    NF #{sale.invoiceNumber} — {sale.warehouseName} —{" "}
-                    {formatDate(sale.date)} — {sale.traysSold} bandejas
+                    NF #{sale.invoiceNumber} — {formatDate(sale.date)} —{" "}
+                    {sale.traysSold} bandejas
                   </TableCell>
                   <TableCell />
-                  <TableCell>{formatCurrency(sale.totalAmountInCents)}</TableCell>
-                  <TableCell>{formatCurrency(sale.paidAmountInCents)}</TableCell>
-                  <TableCell className="font-medium text-destructive">
-                    {formatCurrency(sale.totalAmountInCents - sale.paidAmountInCents)}
+                  <TableCell>
+                    {formatCurrency(sale.totalAmountInCents)}
+                  </TableCell>
+                  <TableCell>
+                    {formatCurrency(sale.paidAmountInCents)}
+                  </TableCell>
+                  <TableCell className="text-destructive font-medium">
+                    {formatCurrency(
+                      sale.totalAmountInCents - sale.paidAmountInCents,
+                    )}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <Badge
-                        variant={STATUS_VARIANTS[sale.status]}
-                      >
+                      <Badge variant={STATUS_VARIANTS[sale.status]}>
                         {STATUS_LABELS[sale.status]}
                       </Badge>
                       <Button

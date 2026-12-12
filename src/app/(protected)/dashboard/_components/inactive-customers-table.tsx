@@ -38,9 +38,12 @@ const THRESHOLD_OPTIONS = [
 type ThresholdValue = "30" | "60" | "90" | "never";
 
 function getInactiveBadgeColor(days: number | null): string {
-  if (days === null) return "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
-  if (days >= 90) return "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400";
-  if (days >= 60) return "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400";
+  if (days === null)
+    return "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
+  if (days >= 90)
+    return "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400";
+  if (days >= 60)
+    return "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400";
   return "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400";
 }
 
@@ -87,7 +90,7 @@ export function InactiveCustomersTable({
       </CardHeader>
       <CardContent className="p-0">
         {filtered.length === 0 ? (
-          <p className="px-6 py-4 text-sm text-muted-foreground">
+          <p className="text-muted-foreground px-6 py-4 text-sm">
             Nenhum cliente inativo neste período.
           </p>
         ) : (
@@ -107,10 +110,14 @@ export function InactiveCustomersTable({
                   : null;
                 return (
                   <TableRow key={c.customerId}>
-                    <TableCell className="font-medium">{c.customerName}</TableCell>
-                    <TableCell className="text-right text-muted-foreground">
+                    <TableCell className="font-medium">
+                      {c.customerName}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-right">
                       {c.lastPurchaseDate
-                        ? format(c.lastPurchaseDate, "dd/MM/yyyy", { locale: ptBR })
+                        ? format(c.lastPurchaseDate, "dd/MM/yyyy", {
+                            locale: ptBR,
+                          })
                         : "—"}
                     </TableCell>
                     <TableCell className="text-right">
@@ -120,7 +127,7 @@ export function InactiveCustomersTable({
                         {days === null ? "Nunca comprou" : `${days} dias`}
                       </span>
                     </TableCell>
-                    <TableCell className="text-right text-muted-foreground">
+                    <TableCell className="text-muted-foreground text-right">
                       {c.totalPurchases}
                     </TableCell>
                   </TableRow>
@@ -130,7 +137,7 @@ export function InactiveCustomersTable({
           </Table>
         )}
         {filtered.length > 15 && (
-          <p className="px-6 py-3 text-xs text-muted-foreground">
+          <p className="text-muted-foreground px-6 py-3 text-xs">
             Exibindo 15 de {filtered.length} clientes.
           </p>
         )}

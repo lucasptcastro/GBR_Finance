@@ -61,12 +61,14 @@ export async function getSalesSummaryByDateRange(
     current: {
       totalAmountInCents: currentTotal,
       salesCount: currentCount,
-      averageTicketInCents: currentCount > 0 ? Math.round(currentTotal / currentCount) : 0,
+      averageTicketInCents:
+        currentCount > 0 ? Math.round(currentTotal / currentCount) : 0,
     },
     previous: {
       totalAmountInCents: previousTotal,
       salesCount: previousCount,
-      averageTicketInCents: previousCount > 0 ? Math.round(previousTotal / previousCount) : 0,
+      averageTicketInCents:
+        previousCount > 0 ? Math.round(previousTotal / previousCount) : 0,
     },
   };
 }

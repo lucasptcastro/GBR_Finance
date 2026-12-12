@@ -4,7 +4,11 @@ import { ColumnDef } from "@tanstack/react-table";
 import { ArrowUpDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import type { EggProductionDisplayRow } from "../_data/get-egg-production";
+import { EMPTY_TRAYS_SYSTEM_KEY } from "@/lib/stock-system-keys";
+import type {
+  EggProductionDisplayRow,
+  ProductionStockItem,
+} from "../_data/get-egg-production";
 
 function toLocalDate(value: Date | string): Date {
   if (value instanceof Date) return value;
@@ -14,7 +18,7 @@ function toLocalDate(value: Date | string): Date {
 
 export type EggProductionRow = EggProductionDisplayRow;
 
-export const productionColumns: ColumnDef<EggProductionRow>[] = [
+const fixedColumns: ColumnDef<EggProductionRow>[] = [
   {
     id: "month",
     accessorFn: (row) => {
@@ -57,7 +61,7 @@ export const productionColumns: ColumnDef<EggProductionRow>[] = [
         variant="ghost"
         onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
       >
-        Bandejas Fabricadas
+        Bandejas Produzidas
         <ArrowUpDown />
       </Button>
     ),
@@ -73,7 +77,7 @@ export const productionColumns: ColumnDef<EggProductionRow>[] = [
         variant="ghost"
         onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
       >
-        Ovos Sobrados
+        Ovos Sobra
         <ArrowUpDown />
       </Button>
     ),
@@ -97,36 +101,71 @@ export const productionColumns: ColumnDef<EggProductionRow>[] = [
       <span>{row.original.crackedEggs.toLocaleString("pt-BR")}</span>
     ),
   },
-  {
-    id: "feedUsed",
-    accessorKey: "feedUsed",
-    header: ({ column }) => (
-      <Button
-        variant="ghost"
-        onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-      >
-        Rações Usadas
-        <ArrowUpDown />
-      </Button>
-    ),
-    cell: ({ row }) => (
-      <span>{row.original.feedUsed.toLocaleString("pt-BR")}</span>
-    ),
-  },
-  {
-    id: "deadBirds",
-    accessorKey: "deadBirds",
-    header: ({ column }) => (
-      <Button
-        variant="ghost"
-        onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-      >
-        Aves Mortas
-        <ArrowUpDown />
-      </Button>
-    ),
-    cell: ({ row }) => (
-      <span>{row.original.deadBirds.toLocaleString("pt-BR")}</span>
-    ),
-  },
 ];
+
+const deadBirdsColumn: ColumnDef<EggProductionRow> = {
+  id: "deadBirds",
+  accessorKey: "deadBirds",
+  header: ({ column }) => (
+    <Button
+      variant="ghost"
+      onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+    >
+      Aves Mortas
+      <ArrowUpDown />
+    </Button>
+  ),
+  cell: ({ row }) => (
+    <span>{row.original.deadBirds.toLocaleString("pt-BR")}</span>
+  ),
+};
+
+/** Uma coluna por item do estoque usado na produção */
+function itemColumn(item: ProductionStockItem): ColumnDef<EggProductionRow> {
+  return {
+    id: `item:${item.id}`,
+    accessorFn: (row) => row.items[item.id] ?? 0,
+    header: ({ column }) => (
+      <Button
+        variant="ghost"
+        onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+      >
+        {item.systemKey === EMPTY_TRAYS_SYSTEM_KEY
+          ? "Bandejas Vazias"
+          : `${item.name} (${item.unit})`}
+        <ArrowUpDown />
+      </Button>
+    ),
+    cell: ({ row }) => (
+      <span>{(row.original.items[item.id] ?? 0).toLocaleString("pt-BR")}</span>
+    ),
+  };
+}
+
+/** Separa o item de bandejas vazias, que fica ao lado de Bandejas Produzidas */
+export function splitEmptyTrayItem(stockItems: ProductionStockItem[]) {
+  return {
+    emptyTrayItem: stockItems.find(
+      (i) => i.systemKey === EMPTY_TRAYS_SYSTEM_KEY,
+    ),
+    otherItems: stockItems.filter(
+      (i) => i.systemKey !== EMPTY_TRAYS_SYSTEM_KEY,
+    ),
+  };
+}
+
+// Ordem: Dia, Bandejas Produzidas, Bandejas Vazias, demais fixas, outros itens
+// do estoque, Aves Mortas. production-table.tsx segue a mesma ordem.
+export function buildProductionColumns(
+  stockItems: ProductionStockItem[],
+): ColumnDef<EggProductionRow>[] {
+  const { emptyTrayItem, otherItems } = splitEmptyTrayItem(stockItems);
+  // fixedColumns: [month, day, traysProduced, eggsLeftover, crackedEggs]
+  return [
+    ...fixedColumns.slice(0, 3),
+    ...(emptyTrayItem ? [itemColumn(emptyTrayItem)] : []),
+    ...fixedColumns.slice(3),
+    ...otherItems.map(itemColumn),
+    deadBirdsColumn,
+  ];
+}

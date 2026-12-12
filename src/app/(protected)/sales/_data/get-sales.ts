@@ -5,7 +5,6 @@ import { salesTable } from "@/db/schema";
 
 export type SaleWithRelations = typeof salesTable.$inferSelect & {
   customer: { id: string; name: string } | null;
-  warehouse: { id: string; name: string };
   bankAccount: { id: string; name: string; color: string } | null;
   payments: {
     id: string;
@@ -21,9 +20,6 @@ export async function getSales(): Promise<SaleWithRelations[]> {
   const sales = await db.query.salesTable.findMany({
     with: {
       customer: {
-        columns: { id: true, name: true },
-      },
-      warehouse: {
         columns: { id: true, name: true },
       },
       bankAccount: {

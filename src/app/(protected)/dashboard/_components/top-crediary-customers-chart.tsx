@@ -46,7 +46,7 @@ export function TopCrediaryCustomersChart({
           </div>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-muted-foreground text-sm">
             Nenhum crediário pendente.
           </p>
         </CardContent>
@@ -134,7 +134,7 @@ export function TopCrediaryCustomersChart({
                 formatter={(v: unknown) =>
                   `R$${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`
                 }
-                className="text-xs fill-foreground"
+                className="fill-foreground text-xs"
               />
             </Bar>
           </BarChart>

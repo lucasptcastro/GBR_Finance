@@ -72,7 +72,10 @@ export function BatchRow({ batch, warehouseId, warehouseName }: BatchRowProps) {
         <TableCell className="pl-12 font-medium">{batch.name}</TableCell>
         <TableCell>{batch.quantity.toLocaleString("pt-BR")} aves</TableCell>
         <TableCell>
-          {new Date(batch.intakeDate).toLocaleDateString("pt-BR")}
+          {/* Coluna date chega como meia-noite UTC: formatar em UTC evita mostrar o dia anterior */}
+          {new Date(batch.intakeDate).toLocaleDateString("pt-BR", {
+            timeZone: "UTC",
+          })}
         </TableCell>
         <TableCell>{formatIntakeAge(batch.ageAtIntakeMonths)}</TableCell>
         <TableCell>

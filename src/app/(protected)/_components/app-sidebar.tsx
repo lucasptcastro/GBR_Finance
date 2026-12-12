@@ -6,12 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
 import {
   Sidebar,
   SidebarContent,
@@ -28,7 +23,6 @@ import { ThemeToggle } from "@/app/_components/theme-toggle";
 import { clearAllCookies } from "@/helpers/clear-all-cookies";
 import { formatEmail } from "@/helpers/email-format";
 import { getFirstAndLastName, getUserInitials } from "@/helpers/name-format";
-import { useTheme } from "@/hooks/use-theme";
 import { authClient } from "@/lib/auth-client";
 import {
   BankIcon,
@@ -43,16 +37,21 @@ import {
   TruckIcon,
   UsersIcon,
 } from "@phosphor-icons/react";
-import { WarehouseIcon } from "lucide-react";
+import { PackageIcon, WarehouseIcon } from "lucide-react";
 
 interface AppSidebarProps {
   userRole: string;
-  appVersion: string;
 }
 
-const items = [
+const items: {
+  group: string;
+  hideLabel?: boolean;
+  items: { title: string; url: string; icon: React.ElementType }[];
+  permissions: string[];
+}[] = [
   {
     group: "Menu Principal",
+    hideLabel: true,
     items: [
       {
         title: "Dashboard",
@@ -74,6 +73,11 @@ const items = [
         title: "Galpões",
         url: "/warehouses",
         icon: WarehouseIcon,
+      },
+      {
+        title: "Estoque",
+        url: "/stock",
+        icon: PackageIcon,
       },
     ],
     permissions: ["admin", "member"],
@@ -131,17 +135,17 @@ const items = [
     ],
     permissions: ["admin", "member"],
   },
-  // {
-  //   group: "Novidades",
-  //   items: [
-  //     {
-  //       title: "O que há de novo",
-  //       url: "/updates",
-  //       icon: MegaphoneIcon,
-  //     },
-  //   ],
-  //   permissions: ["admin", "member"],
-  // },
+  {
+    group: "Sistema",
+    items: [
+      {
+        title: "Atualizações",
+        url: "/updates",
+        icon: MegaphoneIcon,
+      },
+    ],
+    permissions: ["admin", "member"],
+  },
   // {
   //   group: "Sistema",
   //   items: [
@@ -155,10 +159,8 @@ const items = [
   // },
 ];
 
-export function AppSidebar({ userRole, appVersion }: AppSidebarProps) {
+export function AppSidebar({ userRole }: AppSidebarProps) {
   const [isLoading, setIsLoading] = useState(false);
-
-  const { resolvedTheme } = useTheme();
 
   const router = useRouter();
 
@@ -187,22 +189,27 @@ export function AppSidebar({ userRole, appVersion }: AppSidebarProps) {
   return (
     <Sidebar>
       <SidebarHeader className="border-b p-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center">
           <Image
             alt="Logotipo Granja Barreto"
-            src={
-              resolvedTheme === "dark"
-                ? "/sidebar-dark-logotipo.svg"
-                : "/sidebar-light-logotipo.svg"
-            }
+            src="/sidebar-light-logotipo.svg"
             width={136}
             height={28}
+            className="dark:hidden"
+            priority
           />
-          <ThemeToggle />
+          <Image
+            alt="Logotipo Granja Barreto"
+            src="/sidebar-dark-logotipo.svg"
+            width={136}
+            height={28}
+            className="hidden dark:block"
+            priority
+          />
         </div>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="gap-0">
         {items.map((item) => {
           const hasPermission = item.permissions.includes(userRole);
 
@@ -210,7 +217,9 @@ export function AppSidebar({ userRole, appVersion }: AppSidebarProps) {
 
           return (
             <SidebarGroup key={item.group}>
-              <SidebarGroupLabel>{item.group}</SidebarGroupLabel>
+              {item.hideLabel ? null : (
+                <SidebarGroupLabel>{item.group}</SidebarGroupLabel>
+              )}
               <SidebarGroupContent className="space-y-1">
                 {item.items.map((menu) => (
                   <SidebarMenu key={menu.title}>
@@ -239,44 +248,41 @@ export function AppSidebar({ userRole, appVersion }: AppSidebarProps) {
         })}
       </SidebarContent>
 
-      <SidebarFooter>
-        <div className="flex w-full flex-col gap-2">
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <SidebarMenuButton size={"lg"}>
-                    <Avatar>
-                      <AvatarFallback className="bg-primary/10 text-primary">
-                        {getUserInitials(session.data?.user.name)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="text-sm">
-                        {getFirstAndLastName(session.data?.user.name)}
-                      </p>
-                      <p className="text-muted-foreground text-sm">
-                        {formatEmail(session.data?.user.email)}
-                      </p>
-                    </div>
-                  </SidebarMenuButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  <DropdownMenuItem onClick={handleSignOut}>
-                    {isLoading ? (
-                      <SpinnerIcon className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <SignOutIcon />
-                    )}
-                    Sair
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </SidebarMenuItem>
-          </SidebarMenu>
-          <span className="text-muted-foreground text-center text-xs select-none">
-            Versão {appVersion}
-          </span>
+      <SidebarFooter className="border-t">
+        <div className="flex w-full flex-col gap-3 p-2">
+          <div className="flex items-center gap-2 overflow-hidden">
+            <Avatar className="size-8 shrink-0">
+              <AvatarFallback className="bg-primary/10 text-primary">
+                {getUserInitials(session.data?.user.name)}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
+              <p className="truncate text-sm">
+                {getFirstAndLastName(session.data?.user.name)}
+              </p>
+              <p className="text-muted-foreground truncate text-xs">
+                {formatEmail(session.data?.user.email)}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <ThemeToggle />
+
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleSignOut}
+              disabled={isLoading}
+            >
+              {isLoading ? (
+                <SpinnerIcon className="size-4 animate-spin" />
+              ) : (
+                <SignOutIcon className="size-4" />
+              )}
+              Sair
+            </Button>
+          </div>
         </div>
       </SidebarFooter>
     </Sidebar>

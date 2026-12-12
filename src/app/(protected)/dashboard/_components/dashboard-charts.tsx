@@ -1,26 +1,19 @@
 import type { MonthlyProduction } from "@/actions/get-dashboard-monthly-production-by-year";
 
-import type { ProductionByWarehouse } from "../_data/get-production-by-warehouse";
+import type { BirdsByWarehouse } from "../_data/get-birds-by-warehouse";
+import { BirdsByWarehouseChart } from "./birds-by-warehouse-chart";
 import { MonthlyProductionChart } from "./montlhy-production-chart";
-import { ProductionByWarehouseChart } from "./production-by-warehouse-chart";
-
-interface Warehouse {
-  id: string;
-  name: string;
-}
 
 interface DashboardChartsProps {
   monthlyProductionData: MonthlyProduction[];
   startFrom?: string;
-  warehouses?: Warehouse[];
-  productionByWarehouse?: ProductionByWarehouse[];
+  birdsByWarehouse?: BirdsByWarehouse[];
 }
 
 export function DashboardCharts({
   monthlyProductionData,
   startFrom,
-  warehouses,
-  productionByWarehouse,
+  birdsByWarehouse,
 }: DashboardChartsProps) {
   return (
     <div className="flex flex-col gap-6">
@@ -28,9 +21,8 @@ export function DashboardCharts({
         <MonthlyProductionChart
           monthlyProductionData={monthlyProductionData}
           startFrom={startFrom}
-          warehouses={warehouses}
         />
-        <ProductionByWarehouseChart data={productionByWarehouse ?? []} />
+        <BirdsByWarehouseChart data={birdsByWarehouse ?? []} />
       </div>
     </div>
   );

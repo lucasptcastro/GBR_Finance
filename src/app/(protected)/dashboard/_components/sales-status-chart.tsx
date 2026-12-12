@@ -34,7 +34,7 @@ export function SalesStatusChart({ data }: SalesStatusChartProps) {
           </div>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-muted-foreground text-sm">
             Nenhuma venda registrada.
           </p>
         </CardContent>
@@ -62,7 +62,10 @@ export function SalesStatusChart({ data }: SalesStatusChartProps) {
         </div>
       </CardHeader>
       <CardContent className="flex flex-col items-center gap-6">
-        <ChartContainer config={chartConfig} className="h-[240px] w-[240px] shrink-0">
+        <ChartContainer
+          config={chartConfig}
+          className="h-[240px] w-[240px] shrink-0"
+        >
           <PieChart>
             <Pie
               data={data}
@@ -92,8 +95,8 @@ export function SalesStatusChart({ data }: SalesStatusChartProps) {
                     : "0";
                 const d = item.payload as SalesByStatus;
                 return (
-                  <div className="rounded-lg border bg-background p-3 shadow-md text-sm">
-                    <p className="font-semibold mb-1">{d.label}</p>
+                  <div className="bg-background rounded-lg border p-3 text-sm shadow-md">
+                    <p className="mb-1 font-semibold">{d.label}</p>
                     <p className="text-muted-foreground">
                       {item.value} vendas
                       <span className="ml-1 text-xs">({pct}%)</span>
@@ -110,12 +113,10 @@ export function SalesStatusChart({ data }: SalesStatusChartProps) {
             />
           </PieChart>
         </ChartContainer>
-        <div className="flex flex-col gap-2 w-full">
+        <div className="flex w-full flex-col gap-2">
           {data.map((entry) => {
             const pct =
-              total > 0
-                ? ((entry.salesCount / total) * 100).toFixed(1)
-                : "0";
+              total > 0 ? ((entry.salesCount / total) * 100).toFixed(1) : "0";
             return (
               <div
                 key={entry.status}
@@ -123,7 +124,7 @@ export function SalesStatusChart({ data }: SalesStatusChartProps) {
               >
                 <div className="flex items-center gap-2">
                   <span
-                    className="h-2.5 w-2.5 rounded-full shrink-0"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
                     style={{
                       backgroundColor:
                         STATUS_COLORS[entry.status] ?? "var(--primary)",
@@ -132,7 +133,7 @@ export function SalesStatusChart({ data }: SalesStatusChartProps) {
                   <span className="text-muted-foreground">{entry.label}</span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="text-xs text-muted-foreground">{pct}%</span>
+                  <span className="text-muted-foreground text-xs">{pct}%</span>
                   <span className="font-semibold">
                     {entry.salesCount} vendas
                   </span>

@@ -52,10 +52,16 @@ export async function getCrediaryEvolutionByYear(
   ]);
 
   const grantedMap = new Map(
-    grantedRows.map((r) => [String(Number(r.month)), Number(r.grantedInCents ?? 0)]),
+    grantedRows.map((r) => [
+      String(Number(r.month)),
+      Number(r.grantedInCents ?? 0),
+    ]),
   );
   const receivedMap = new Map(
-    receivedRows.map((r) => [String(Number(r.month)), Number(r.receivedInCents ?? 0)]),
+    receivedRows.map((r) => [
+      String(Number(r.month)),
+      Number(r.receivedInCents ?? 0),
+    ]),
   );
 
   return Array.from({ length: 12 }, (_, i) => {

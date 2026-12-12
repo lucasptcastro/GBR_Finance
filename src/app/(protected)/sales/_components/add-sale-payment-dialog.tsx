@@ -155,9 +155,7 @@ export function AddSalePaymentDialog({
                         value={field.value / 100}
                         onChange={(e) =>
                           field.onChange(
-                            Math.round(
-                              parseFloat(e.target.value || "0") * 100,
-                            ),
+                            Math.round(parseFloat(e.target.value || "0") * 100),
                           )
                         }
                       />

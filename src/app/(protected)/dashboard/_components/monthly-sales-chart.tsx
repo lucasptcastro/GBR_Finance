@@ -7,10 +7,8 @@ import { useEffect, useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 
-import {
-  getDashboardMonthlySalesByYear,
-  type MonthlySales,
-} from "@/actions/get-dashboard-monthly-sales-by-year/index";
+import { getDashboardMonthlySalesByYear } from "@/actions/get-dashboard-monthly-sales-by-year/index";
+import type { MonthlySales } from "@/app/(protected)/dashboard/_data/get-monthly-sales-by-year";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   ChartConfig,
@@ -55,14 +53,33 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 const MONTH_SHORT: Record<number, string> = {
-  1: "Jan", 2: "Fev", 3: "Mar", 4: "Abr", 5: "Mai", 6: "Jun",
-  7: "Jul", 8: "Ago", 9: "Set", 10: "Out", 11: "Nov", 12: "Dez",
+  1: "Jan",
+  2: "Fev",
+  3: "Mar",
+  4: "Abr",
+  5: "Mai",
+  6: "Jun",
+  7: "Jul",
+  8: "Ago",
+  9: "Set",
+  10: "Out",
+  11: "Nov",
+  12: "Dez",
 };
 
 const MONTH_FULL: Record<number, string> = {
-  1: "Janeiro", 2: "Fevereiro", 3: "Março", 4: "Abril", 5: "Maio",
-  6: "Junho", 7: "Julho", 8: "Agosto", 9: "Setembro", 10: "Outubro",
-  11: "Novembro", 12: "Dezembro",
+  1: "Janeiro",
+  2: "Fevereiro",
+  3: "Março",
+  4: "Abril",
+  5: "Maio",
+  6: "Junho",
+  7: "Julho",
+  8: "Agosto",
+  9: "Setembro",
+  10: "Outubro",
+  11: "Novembro",
+  12: "Dezembro",
 };
 
 export function MonthlySalesChart({
@@ -71,9 +88,8 @@ export function MonthlySalesChart({
 }: MonthlySalesChartProps) {
   const currentYear = dayjs().format("YYYY");
   const [selectedYear, setSelectedYear] = useState(currentYear);
-  const [selectedMetric, setSelectedMetric] = useState<MetricKey>(
-    "totalAmountInCents",
-  );
+  const [selectedMetric, setSelectedMetric] =
+    useState<MetricKey>("totalAmountInCents");
   const [salesByYear, setSalesByYear] = useState<
     Record<string, MonthlySales[]>
   >({ [currentYear]: monthlySalesData });
@@ -118,7 +134,10 @@ export function MonthlySalesChart({
   const selectedYearData = salesByYear[selectedYear] ?? [];
 
   const chartMonths = Array.from({ length: 12 }).map((_item, i) =>
-    dayjs(`${selectedYear}-01-01`).startOf("year").add(i, "month").format("YYYY-MM"),
+    dayjs(`${selectedYear}-01-01`)
+      .startOf("year")
+      .add(i, "month")
+      .format("YYYY-MM"),
   );
 
   const chartData = chartMonths.map((monthAndYear) => {
@@ -222,7 +241,8 @@ export function MonthlySalesChart({
                   payload={payload}
                   label={label}
                   formatter={(value, name) => {
-                    const color = chartConfig[name as MetricKey]?.color ?? "var(--primary)";
+                    const color =
+                      chartConfig[name as MetricKey]?.color ?? "var(--primary)";
                     const displayValue =
                       name === "totalAmountInCents"
                         ? Number(value).toLocaleString("pt-BR", {
@@ -246,7 +266,9 @@ export function MonthlySalesChart({
                   }}
                   labelFormatter={(currentLabel, currentPayload) => {
                     if (currentPayload?.[0]) {
-                      const monthStr = currentPayload[0].payload?.fulldate as string | undefined;
+                      const monthStr = currentPayload[0].payload?.fulldate as
+                        | string
+                        | undefined;
                       if (monthStr) {
                         const monthNum = Number(monthStr.split("-")[1]);
                         return MONTH_FULL[monthNum] ?? currentLabel;

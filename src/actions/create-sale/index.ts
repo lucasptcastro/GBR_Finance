@@ -4,8 +4,13 @@ import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/db";
-import { bankAccountsTable, salesTable } from "@/db/schema";
+import {
+  bankAccountsTable,
+  salesTable,
+  stockMovementsTable,
+} from "@/db/schema";
 import { protectedActionClient } from "@/lib/next-safe-action";
+import { assertNonNegativeStock, ensureEggTrayItem } from "@/lib/stock";
 
 import { createSaleSchema } from "./schema";
 
@@ -25,33 +30,52 @@ export const createSale = protectedActionClient
 
     const saleDate = new Date(data.date + "T00:00:00");
 
-    await db.insert(salesTable).values({
-      invoiceNumber,
-      date: saleDate,
-      traysSold: data.traysSold,
-      pricePerTrayInCents: data.pricePerTrayInCents,
-      totalAmountInCents,
-      paymentMethod: data.paymentMethod,
-      status: isCrediary ? "pending" : "paid",
-      notes: data.notes,
-      customerId: data.customerId,
-      warehouseId: data.warehouseId,
-      bankAccountId: data.bankAccountId,
-      createdBy: ctx.user.id,
+    // Venda, baixa no estoque e saldo bancário: tudo ou nada
+    await db.transaction(async (tx) => {
+      const [sale] = await tx
+        .insert(salesTable)
+        .values({
+          invoiceNumber,
+          date: saleDate,
+          traysSold: data.traysSold,
+          pricePerTrayInCents: data.pricePerTrayInCents,
+          totalAmountInCents,
+          paymentMethod: data.paymentMethod,
+          status: isCrediary ? "pending" : "paid",
+          notes: data.notes,
+          customerId: data.customerId,
+          bankAccountId: data.bankAccountId,
+          createdBy: ctx.user.id,
+        })
+        .returning({ id: salesTable.id });
+
+      // Baixa das bandejas de ovos vendidas no estoque global
+      const eggTrayItemId = await ensureEggTrayItem(tx);
+      await tx.insert(stockMovementsTable).values({
+        itemId: eggTrayItemId,
+        date: saleDate,
+        quantity: -data.traysSold,
+        unitCostInCents: data.pricePerTrayInCents,
+        source: "sale",
+        saleId: sale.id,
+        createdBy: ctx.user.id,
+      });
+
+      // Atualiza saldo da conta bancária apenas para pagamentos imediatos
+      if (!isCrediary && data.bankAccountId) {
+        await tx
+          .update(bankAccountsTable)
+          .set({
+            currentBalanceInCents: sql`${bankAccountsTable.currentBalanceInCents} + ${totalAmountInCents}`,
+          })
+          .where(eq(bankAccountsTable.id, data.bankAccountId));
+      }
+
+      await assertNonNegativeStock(tx, [eggTrayItemId]);
     });
 
-    // Atualiza saldo da conta bancária apenas para pagamentos imediatos
-    if (!isCrediary && data.bankAccountId) {
-      await db
-        .update(bankAccountsTable)
-        .set({
-          currentBalanceInCents: sql`${bankAccountsTable.currentBalanceInCents} + ${totalAmountInCents}`,
-        })
-        .where(eq(bankAccountsTable.id, data.bankAccountId));
-    }
-
     revalidatePath("/sales");
-    revalidatePath("/warehouses");
+    revalidatePath("/stock");
     revalidatePath("/bank-accounts");
     revalidatePath("/customers-credit");
   });

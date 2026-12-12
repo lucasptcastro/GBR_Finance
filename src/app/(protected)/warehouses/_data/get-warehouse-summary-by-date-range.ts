@@ -1,31 +1,19 @@
-import { and, eq, gte, lte } from "drizzle-orm";
+import { and, eq, gte, lte, sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import {
-  birdBatchesTable,
-  eggProductionTable,
-  eggSalesTable,
-  eggStockAdjustmentsTable,
-  feedBagsTable,
-  salesTable,
-} from "@/db/schema";
+import { birdBatchesTable, deadBirdsByWarehouseTable } from "@/db/schema";
 
-const EGGS_PER_TRAY = 30;
-const KG_PER_FEED_BAG = 40;
-
+// Galpões mostram só as aves. Ração, bandejas e demais itens ficam no
+// estoque global (/stock).
 export interface WarehouseSummary {
-  feedBagsRemaining: number;
-  totalFeedBagsRegistered: number;
+  /** Aves vivas no fim do período: lotes que já entraram − mortes até lá */
   birdsAvailable: number;
+  /** Aves dos lotes que entraram até o fim do período */
   totalBirdsRegistered: number;
+  /** Mortes registradas no Acompanhamento dentro do período */
+  deadBirdsInPeriod: number;
+  /** Mortes acumuladas até o fim do período sobre o total cadastrado */
   mortalityPercentage: number;
-  totalEggs: number;
-  approximateTrays: number;
-  stockEggs: number;
-  stockTrays: number;
-  feedKgPerBird: number;
-  totalFeedUsed: number;
-  birdsForFeedRate: number;
 }
 
 function resolveDateRange(from?: string, to?: string) {
@@ -49,165 +37,59 @@ export async function getWarehouseSummaryByDateRange(
 ): Promise<WarehouseSummary> {
   const { resolvedFrom, resolvedTo } = resolveDateRange(from, to);
 
-  const [
-    feedBagRows,
-    batchRows,
-    productionRows,
-    legacySalesRows,
-    newSalesRows,
-    stockAdjustmentRows,
-    allBatchRows,
-    allDeadBirdRows,
-  ] = await Promise.all([
-    db
-      .select({ quantity: feedBagsTable.quantity })
-      .from(feedBagsTable)
-      .where(
-        and(
-          eq(feedBagsTable.warehouseId, warehouseId),
-          gte(feedBagsTable.date, resolvedFrom),
-          lte(feedBagsTable.date, resolvedTo),
-        ),
-      ),
+  // Saldo acumulado até o fim do período: lotes antigos continuam contando
+  const [batchRows, deadBirdRows, [deadInPeriodRow]] = await Promise.all([
     db
       .select({ quantity: birdBatchesTable.quantity })
       .from(birdBatchesTable)
       .where(
         and(
           eq(birdBatchesTable.warehouseId, warehouseId),
-          gte(birdBatchesTable.intakeDate, resolvedFrom),
           lte(birdBatchesTable.intakeDate, resolvedTo),
         ),
       ),
     db
+      .select({ quantity: deadBirdsByWarehouseTable.quantity })
+      .from(deadBirdsByWarehouseTable)
+      .where(
+        and(
+          eq(deadBirdsByWarehouseTable.warehouseId, warehouseId),
+          lte(deadBirdsByWarehouseTable.date, resolvedTo),
+        ),
+      ),
+    db
       .select({
-        feedUsed: eggProductionTable.feedUsed,
-        deadBirds: eggProductionTable.deadBirds,
-        traysProduced: eggProductionTable.traysProduced,
-        crackedEggs: eggProductionTable.crackedEggs,
+        total: sql<number>`coalesce(sum(${deadBirdsByWarehouseTable.quantity}), 0)::int`,
       })
-      .from(eggProductionTable)
+      .from(deadBirdsByWarehouseTable)
       .where(
         and(
-          eq(eggProductionTable.warehouseId, warehouseId),
-          gte(eggProductionTable.date, resolvedFrom),
-          lte(eggProductionTable.date, resolvedTo),
+          eq(deadBirdsByWarehouseTable.warehouseId, warehouseId),
+          gte(deadBirdsByWarehouseTable.date, resolvedFrom),
+          lte(deadBirdsByWarehouseTable.date, resolvedTo),
         ),
       ),
-    // Vendas legadas (egg_sales)
-    db
-      .select({ traysSold: eggSalesTable.traysSold })
-      .from(eggSalesTable)
-      .where(
-        and(
-          eq(eggSalesTable.warehouseId, warehouseId),
-          gte(eggSalesTable.date, resolvedFrom),
-          lte(eggSalesTable.date, resolvedTo),
-        ),
-      ),
-    // Vendas novas (sales)
-    db
-      .select({ traysSold: salesTable.traysSold })
-      .from(salesTable)
-      .where(
-        and(
-          eq(salesTable.warehouseId, warehouseId),
-          gte(salesTable.date, resolvedFrom),
-          lte(salesTable.date, resolvedTo),
-        ),
-      ),
-    // Ajustes manuais de estoque (saldo inicial etc)
-    db
-      .select({ quantity: eggStockAdjustmentsTable.quantity })
-      .from(eggStockAdjustmentsTable)
-      .where(eq(eggStockAdjustmentsTable.warehouseId, warehouseId)),
-    db
-      .select({ quantity: birdBatchesTable.quantity })
-      .from(birdBatchesTable)
-      .where(eq(birdBatchesTable.warehouseId, warehouseId)),
-    db
-      .select({ deadBirds: eggProductionTable.deadBirds })
-      .from(eggProductionTable)
-      .where(eq(eggProductionTable.warehouseId, warehouseId)),
   ]);
 
-  const totalFeedBagsRegistered = feedBagRows.reduce(
-    (sum, row) => sum + row.quantity,
-    0,
-  );
-  const totalFeedUsed = productionRows.reduce(
-    (sum, row) => sum + row.feedUsed,
-    0,
-  );
   const totalBirdsRegistered = batchRows.reduce(
     (sum, row) => sum + row.quantity,
     0,
   );
-  const totalDeadBirds = productionRows.reduce(
-    (sum, row) => sum + row.deadBirds,
+  const totalDeadBirds = deadBirdRows.reduce(
+    (sum, row) => sum + row.quantity,
     0,
   );
+  const deadBirdsInPeriod = Number(deadInPeriodRow?.total ?? 0);
   const birdsAvailable = totalBirdsRegistered - totalDeadBirds;
   const mortalityPercentage =
     totalBirdsRegistered > 0
       ? (totalDeadBirds / totalBirdsRegistered) * 100
       : 0;
 
-  const totalEggsProduced = productionRows.reduce(
-    (sum, row) => sum + row.traysProduced * EGGS_PER_TRAY,
-    0,
-  );
-  const totalCrackedEggs = productionRows.reduce(
-    (sum, row) => sum + row.crackedEggs,
-    0,
-  );
-  const totalEggs = totalEggsProduced - totalCrackedEggs;
-  const approximateTrays = Math.floor(totalEggs / EGGS_PER_TRAY);
-
-  const legacyTraysSold = legacySalesRows.reduce(
-    (sum, row) => sum + row.traysSold,
-    0,
-  );
-  const newTraysSold = newSalesRows.reduce(
-    (sum, row) => sum + row.traysSold,
-    0,
-  );
-  const totalTraysSold = legacyTraysSold + newTraysSold;
-
-  const totalStockAdjustment = stockAdjustmentRows.reduce(
-    (sum, row) => sum + row.quantity,
-    0,
-  );
-
-  const soldEggs = totalTraysSold * EGGS_PER_TRAY;
-  const stockEggs = Math.max(0, totalEggs - soldEggs + totalStockAdjustment * EGGS_PER_TRAY);
-  const stockTrays = Math.max(0, approximateTrays - totalTraysSold + totalStockAdjustment);
-
-  const flockBirdsRegistered = allBatchRows.reduce(
-    (sum, row) => sum + row.quantity,
-    0,
-  );
-  const flockDeadBirds = allDeadBirdRows.reduce(
-    (sum, row) => sum + row.deadBirds,
-    0,
-  );
-  const birdsForFeedRate = flockBirdsRegistered - flockDeadBirds;
-  const totalFeedKg = totalFeedUsed * KG_PER_FEED_BAG;
-  const feedKgPerBird =
-    birdsForFeedRate > 0 ? totalFeedKg / birdsForFeedRate : 0;
-
   return {
-    feedBagsRemaining: totalFeedBagsRegistered - totalFeedUsed,
-    totalFeedBagsRegistered,
     birdsAvailable,
     totalBirdsRegistered,
+    deadBirdsInPeriod,
     mortalityPercentage,
-    totalEggs,
-    approximateTrays,
-    stockEggs,
-    stockTrays,
-    feedKgPerBird,
-    totalFeedUsed,
-    birdsForFeedRate,
   };
 }

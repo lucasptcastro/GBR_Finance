@@ -26,15 +26,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-interface Warehouse {
-  id: string;
-  name: string;
-}
-
 interface MonthlyProductionChartProps {
   monthlyProductionData: MonthlyProduction[];
   startFrom?: string;
-  warehouses?: Warehouse[];
 }
 
 const METRIC_OPTIONS = [
@@ -77,43 +71,58 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 const MONTH_SHORT: Record<number, string> = {
-  1: "Jan", 2: "Fev", 3: "Mar", 4: "Abr", 5: "Mai", 6: "Jun",
-  7: "Jul", 8: "Ago", 9: "Set", 10: "Out", 11: "Nov", 12: "Dez",
+  1: "Jan",
+  2: "Fev",
+  3: "Mar",
+  4: "Abr",
+  5: "Mai",
+  6: "Jun",
+  7: "Jul",
+  8: "Ago",
+  9: "Set",
+  10: "Out",
+  11: "Nov",
+  12: "Dez",
 };
 
 const MONTH_FULL: Record<number, string> = {
-  1: "Janeiro", 2: "Fevereiro", 3: "Março", 4: "Abril", 5: "Maio",
-  6: "Junho", 7: "Julho", 8: "Agosto", 9: "Setembro", 10: "Outubro",
-  11: "Novembro", 12: "Dezembro",
+  1: "Janeiro",
+  2: "Fevereiro",
+  3: "Março",
+  4: "Abril",
+  5: "Maio",
+  6: "Junho",
+  7: "Julho",
+  8: "Agosto",
+  9: "Setembro",
+  10: "Outubro",
+  11: "Novembro",
+  12: "Dezembro",
 };
 
 export function MonthlyProductionChart({
   monthlyProductionData,
   startFrom,
-  warehouses = [],
 }: MonthlyProductionChartProps) {
   const currentYear = dayjs().format("YYYY");
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [selectedMetric, setSelectedMetric] = useState<"all" | MetricKey>(
     "all",
   );
-  const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>("all");
-  const [productionByYearAndWarehouse, setProductionByYearAndWarehouse] =
-    useState<Record<string, MonthlyProduction[]>>({
-      [`${currentYear}-all`]: monthlyProductionData,
-    });
-
-  const cacheKey = `${selectedYear}-${selectedWarehouseId}`;
+  const [productionByYear, setProductionByYear] = useState<
+    Record<string, MonthlyProduction[]>
+  >({
+    [currentYear]: monthlyProductionData,
+  });
 
   const getMonthlyProductionByYearAction = useAction(
     getDashboardMonthlyProductionByYear,
     {
       onSuccess: ({ data }) => {
         if (!data) return;
-        const key = `${data.year}-${data.warehouseId ?? "all"}`;
-        setProductionByYearAndWarehouse((prev) => ({
+        setProductionByYear((prev) => ({
           ...prev,
-          [key]: data.monthlyProductionData,
+          [data.year]: data.monthlyProductionData,
         }));
       },
       onError: ({ error }) => {
@@ -123,9 +132,9 @@ export function MonthlyProductionChart({
   );
 
   useEffect(() => {
-    setProductionByYearAndWarehouse((prev) => ({
+    setProductionByYear((prev) => ({
       ...prev,
-      [`${currentYear}-all`]: monthlyProductionData,
+      [currentYear]: monthlyProductionData,
     }));
   }, [currentYear, monthlyProductionData]);
 
@@ -147,10 +156,8 @@ export function MonthlyProductionChart({
   }, [monthlyProductionData, currentYear, startFrom]);
 
   const selectedYearData =
-    productionByYearAndWarehouse[cacheKey] ??
-    (selectedYear === currentYear && selectedWarehouseId === "all"
-      ? monthlyProductionData
-      : []);
+    productionByYear[selectedYear] ??
+    (selectedYear === currentYear ? monthlyProductionData : []);
 
   const chartMonths = Array.from({ length: 12 }).map((_item, index) =>
     dayjs(`${selectedYear}-01-01`)
@@ -191,23 +198,8 @@ export function MonthlyProductionChart({
 
   const handleChangeYear = (year: string) => {
     setSelectedYear(year);
-    const key = `${year}-${selectedWarehouseId}`;
-    if (productionByYearAndWarehouse[key]) return;
-    getMonthlyProductionByYearAction.execute({
-      year: Number(year),
-      warehouseId:
-        selectedWarehouseId !== "all" ? selectedWarehouseId : undefined,
-    });
-  };
-
-  const handleChangeWarehouse = (warehouseId: string) => {
-    setSelectedWarehouseId(warehouseId);
-    const key = `${selectedYear}-${warehouseId}`;
-    if (productionByYearAndWarehouse[key]) return;
-    getMonthlyProductionByYearAction.execute({
-      year: Number(selectedYear),
-      warehouseId: warehouseId !== "all" ? warehouseId : undefined,
-    });
+    if (productionByYear[year]) return;
+    getMonthlyProductionByYearAction.execute({ year: Number(year) });
   };
 
   return (
@@ -221,25 +213,6 @@ export function MonthlyProductionChart({
             <p className="font-bold">Produção Mensal</p>
           </div>
           <div className="flex items-center gap-2">
-            {warehouses.length > 0 && (
-              <Select
-                value={selectedWarehouseId}
-                onValueChange={handleChangeWarehouse}
-                disabled={getMonthlyProductionByYearAction.isPending}
-              >
-                <SelectTrigger className="w-[160px]">
-                  <SelectValue placeholder="Galpão" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todos os Galpões</SelectItem>
-                  {warehouses.map((warehouse) => (
-                    <SelectItem key={warehouse.id} value={warehouse.id}>
-                      {warehouse.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
             <Select
               value={selectedMetric}
               onValueChange={(value) =>

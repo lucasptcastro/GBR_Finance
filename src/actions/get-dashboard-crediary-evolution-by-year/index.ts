@@ -7,8 +7,6 @@ import { db } from "@/db";
 import { salesTable, salePaymentsTable } from "@/db/schema";
 import { protectedActionClient } from "@/lib/next-safe-action";
 
-export type { MonthlyCrediaryEvolution } from "@/app/(protected)/dashboard/_data/get-crediary-evolution-by-year";
-
 export const getDashboardCrediaryEvolutionByYear = protectedActionClient
   .schema(z.object({ year: z.number() }))
   .action(async ({ parsedInput: { year } }) => {

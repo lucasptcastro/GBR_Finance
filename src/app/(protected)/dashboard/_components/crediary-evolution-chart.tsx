@@ -7,9 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 
-import {
-  getDashboardCrediaryEvolutionByYear,
-} from "@/actions/get-dashboard-crediary-evolution-by-year/index";
+import { getDashboardCrediaryEvolutionByYear } from "@/actions/get-dashboard-crediary-evolution-by-year/index";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   ChartConfig,
@@ -43,14 +41,33 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 const MONTH_SHORT: Record<number, string> = {
-  1: "Jan", 2: "Fev", 3: "Mar", 4: "Abr", 5: "Mai", 6: "Jun",
-  7: "Jul", 8: "Ago", 9: "Set", 10: "Out", 11: "Nov", 12: "Dez",
+  1: "Jan",
+  2: "Fev",
+  3: "Mar",
+  4: "Abr",
+  5: "Mai",
+  6: "Jun",
+  7: "Jul",
+  8: "Ago",
+  9: "Set",
+  10: "Out",
+  11: "Nov",
+  12: "Dez",
 };
 
 const MONTH_FULL: Record<number, string> = {
-  1: "Janeiro", 2: "Fevereiro", 3: "Março", 4: "Abril", 5: "Maio",
-  6: "Junho", 7: "Julho", 8: "Agosto", 9: "Setembro", 10: "Outubro",
-  11: "Novembro", 12: "Dezembro",
+  1: "Janeiro",
+  2: "Fevereiro",
+  3: "Março",
+  4: "Abril",
+  5: "Maio",
+  6: "Junho",
+  7: "Julho",
+  8: "Agosto",
+  9: "Setembro",
+  10: "Outubro",
+  11: "Novembro",
+  12: "Dezembro",
 };
 
 export function CrediaryEvolutionChart({
@@ -86,9 +103,8 @@ export function CrediaryEvolutionChart({
   const availableYears = useMemo(() => {
     const startYear = startFrom ? dayjs(startFrom).year() : Number(currentYear);
     const maxYear = Number(currentYear);
-    return Array.from(
-      { length: maxYear - startYear + 1 },
-      (_, i) => String(startYear + i),
+    return Array.from({ length: maxYear - startYear + 1 }, (_, i) =>
+      String(startYear + i),
     ).reverse();
   }, [currentYear, startFrom]);
 
@@ -124,11 +140,11 @@ export function CrediaryEvolutionChart({
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
-              <span className="text-xs text-muted-foreground">Concedido</span>
+              <span className="text-muted-foreground text-xs">Concedido</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-green-500" />
-              <span className="text-xs text-muted-foreground">Recebido</span>
+              <span className="text-muted-foreground text-xs">Recebido</span>
             </div>
             <Select
               value={selectedYear}
@@ -195,7 +211,9 @@ export function CrediaryEvolutionChart({
                     );
                   }}
                   labelFormatter={(currentLabel, currentPayload) => {
-                    const monthNum = currentPayload?.[0]?.payload?.month as number | undefined;
+                    const monthNum = currentPayload?.[0]?.payload?.month as
+                      | number
+                      | undefined;
                     return MONTH_FULL[monthNum ?? 0] ?? currentLabel;
                   }}
                 />

@@ -10,10 +10,11 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { useAction } from "next-safe-action/hooks";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { upsertEggProduction } from "@/actions/upsert-egg-production";
+import { saveEggProductionChanges } from "@/actions/save-egg-production-changes";
+import type { SaveEggProductionChangesSchema } from "@/actions/save-egg-production-changes/schema";
 import type { DataTableFilterField } from "@/app/(protected)/_components/data-table";
 import { DataTableFiltersPanel } from "@/app/(protected)/_components/data-table-filters-panel";
 import { ExportDataButton } from "@/app/(protected)/_components/export-data-button";
@@ -26,63 +27,203 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 
-import type { EggProductionDisplayRow } from "../_data/get-egg-production";
-import { productionColumns } from "./table-columns";
+import type {
+  EggProductionDisplayRow,
+  ProductionStockItem,
+  ProductionWarehouse,
+} from "../_data/get-egg-production";
+import { DeadBirdsSheet } from "./dead-birds-sheet";
+import { PendingChangesBar } from "./pending-changes-bar";
+import { ProductionCell } from "./production-cell";
+import { buildProductionColumns, splitEmptyTrayItem } from "./table-columns";
 
-type EditableColumn =
-  | "traysProduced"
-  | "eggsLeftover"
-  | "crackedEggs"
-  | "feedUsed"
-  | "deadBirds";
+type FixedColumn = "traysProduced" | "eggsLeftover" | "crackedEggs";
+// Colunas fixas ou "item:<id>" para o consumo de um item do estoque
+type EditableColumn = FixedColumn | `item:${string}`;
 
-const EDITABLE_COLUMNS: EditableColumn[] = [
+// Mesma ordem das colunas em table-columns.tsx: fixas, depois os itens do
+// estoque. Aves Mortas (última coluna) não é editada inline: o clique abre a
+// sheet com a divisão por galpão.
+const FIXED_COLUMNS: FixedColumn[] = [
   "traysProduced",
   "eggsLeftover",
   "crackedEggs",
-  "feedUsed",
-  "deadBirds",
 ];
 
-type EditingCell = {
-  rowId: string;
-  column: EditableColumn;
-  value: string;
-};
+const ITEM_PREFIX = "item:";
+
+function getCellValue(row: EggProductionDisplayRow, column: EditableColumn) {
+  if (column.startsWith(ITEM_PREFIX)) {
+    return row.items[column.slice(ITEM_PREFIX.length)] ?? 0;
+  }
+  return row[column as FixedColumn];
+}
+
+type Change = SaveEggProductionChangesSchema["changes"][number];
+
+// Abreviação de 3 letras; o "EEE" do date-fns em ptBR sai por extenso ("quinta")
+const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+function toRowDate(row: EggProductionDisplayRow): Date {
+  return row.date instanceof Date ? row.date : new Date(row.date);
+}
 
 function toRowId(row: EggProductionDisplayRow): string {
-  const d = row.date instanceof Date ? row.date : new Date(row.date);
+  const d = toRowDate(row);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function toCellKey(rowId: string, column: EditableColumn): string {
+  return `${rowId}|${column}`;
+}
+
+function fromCellKey(key: string): [string, EditableColumn] {
+  const [rowId, column] = key.split("|");
+  return [rowId, column as EditableColumn];
+}
+
+// Valor válido = inteiro >= 0; retorna null se inválido
+function parseDraft(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  return parseInt(trimmed, 10);
 }
 
 interface ProductionTableProps {
   records: EggProductionDisplayRow[];
-  warehouseId?: string;
+  warehouses: ProductionWarehouse[];
+  stockItems: ProductionStockItem[];
 }
 
-export function ProductionTable({ records, warehouseId }: ProductionTableProps) {
-  const [localRecords, setLocalRecords] = useState(records);
+export function ProductionTable({
+  records,
+  warehouses,
+  stockItems,
+}: ProductionTableProps) {
   const [globalFilter, setGlobalFilter] = useState("");
-  const [editingCell, setEditingCell] = useState<EditingCell | null>(null);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+  // Células selecionadas: chave "YYYY-MM-DD|coluna" -> rascunho digitado
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  // Dia "YYYY-MM-DD" aberto na sheet de aves mortas; null = fechada
+  const [deadBirdsDate, setDeadBirdsDate] = useState<string | null>(null);
 
-  useEffect(() => {
-    setLocalRecords(records);
-  }, [records]);
+  // Mesma ordem de buildProductionColumns: Bandejas Vazias logo após Bandejas Produzidas
+  const editableColumns = useMemo<EditableColumn[]>(() => {
+    const { emptyTrayItem, otherItems } = splitEmptyTrayItem(stockItems);
+    const toItemColumn = (i: ProductionStockItem): EditableColumn =>
+      `${ITEM_PREFIX}${i.id}`;
+    const [traysProduced, ...restFixed] = FIXED_COLUMNS;
+    return [
+      traysProduced,
+      ...(emptyTrayItem ? [toItemColumn(emptyTrayItem)] : []),
+      ...restFixed,
+      ...otherItems.map(toItemColumn),
+    ];
+  }, [stockItems]);
 
-  const upsertAction = useAction(upsertEggProduction, {
+  const columns = useMemo(
+    () => buildProductionColumns(stockItems),
+    [stockItems],
+  );
+
+  const recordsById = useMemo(
+    () => new Map(records.map((r) => [toRowId(r), r])),
+    [records],
+  );
+
+  // Classifica as células selecionadas em inválidas e alteradas
+  const { changes, changedKeys, invalidKeys } = useMemo(() => {
+    const byDate = new Map<string, Change>();
+    const changed = new Set<string>();
+    const invalid = new Set<string>();
+
+    for (const [key, draft] of Object.entries(drafts)) {
+      const [rowId, column] = fromCellKey(key);
+      const parsed = parseDraft(draft);
+
+      if (parsed === null) {
+        invalid.add(key);
+        continue;
+      }
+
+      const record = recordsById.get(rowId);
+      if (!record || parsed === getCellValue(record, column)) continue;
+
+      changed.add(key);
+      const change = byDate.get(rowId) ?? { date: rowId, values: {} };
+      if (column.startsWith(ITEM_PREFIX)) {
+        change.items = {
+          ...change.items,
+          [column.slice(ITEM_PREFIX.length)]: parsed,
+        };
+      } else {
+        change.values = { ...change.values, [column]: parsed };
+      }
+      byDate.set(rowId, change);
+    }
+
+    return {
+      changes: [...byDate.values()],
+      changedKeys: changed,
+      invalidKeys: invalid,
+    };
+  }, [drafts, recordsById]);
+
+  const clearSelection = useCallback(() => setDrafts({}), []);
+
+  const toggleCell = useCallback(
+    (rowId: string, column: EditableColumn, currentValue: number) => {
+      const key = toCellKey(rowId, column);
+      setDrafts((prev) => {
+        if (key in prev) {
+          const rest = { ...prev };
+          delete rest[key];
+          return rest;
+        }
+        return { ...prev, [key]: String(currentValue) };
+      });
+    },
+    [],
+  );
+
+  const updateDraft = useCallback((key: string, value: string) => {
+    setDrafts((prev) => ({ ...prev, [key]: value }));
+  }, []);
+
+  // Total capturado no clique: o revalidate pode atualizar records antes do onSuccess
+  const savingCountRef = useRef(0);
+
+  const saveAction = useAction(saveEggProductionChanges, {
+    onSuccess: () => {
+      const count = savingCountRef.current;
+      toast.success(
+        count === 1
+          ? "1 alteração salva com sucesso."
+          : `${count} alterações salvas com sucesso.`,
+      );
+      clearSelection();
+    },
     onError: ({ error }) => {
-      toast.error(error.serverError ?? "Erro ao salvar. Tente novamente.");
+      toast.error(
+        error.serverError ?? "Erro ao salvar alterações. Tente novamente.",
+      );
     },
   });
+
+  const handleConfirm = () => {
+    if (changes.length === 0 || invalidKeys.size > 0) return;
+    savingCountRef.current = changedKeys.size;
+    saveAction.execute({ changes });
+  };
 
   const filterFields = useMemo<DataTableFilterField[]>(() => [], []);
 
   const table = useReactTable({
-    data: localRecords,
-    columns: productionColumns,
+    data: records,
+    columns,
     getRowId: toRowId,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
@@ -94,52 +235,7 @@ export function ProductionTable({ records, warehouseId }: ProductionTableProps) 
     initialState: { columnVisibility: { month: false } },
   });
 
-  const startEditing = useCallback(
-    (rowId: string, column: EditableColumn, currentValue: number) => {
-      setEditingCell({ rowId, column, value: String(currentValue) });
-    },
-    [],
-  );
-
-  const saveEdit = useCallback(
-    (row: EggProductionDisplayRow) => {
-      if (!editingCell) return;
-
-      const newValue = parseInt(editingCell.value, 10);
-      if (isNaN(newValue) || newValue < 0) {
-        setEditingCell(null);
-        return;
-      }
-
-      const col = editingCell.column;
-
-      setLocalRecords((prev) =>
-        prev.map((r) =>
-          toRowId(r) === toRowId(row) ? { ...r, [col]: newValue } : r,
-        ),
-      );
-      setEditingCell(null);
-
-      const dateValue =
-        row.date instanceof Date ? row.date : new Date(row.date as string);
-
-      upsertAction.execute({
-        id: row.id,
-        date: dateValue,
-        traysProduced: col === "traysProduced" ? newValue : row.traysProduced,
-        eggsLeftover: col === "eggsLeftover" ? newValue : row.eggsLeftover,
-        crackedEggs: col === "crackedEggs" ? newValue : row.crackedEggs,
-        feedUsed: col === "feedUsed" ? newValue : row.feedUsed,
-        deadBirds: col === "deadBirds" ? newValue : row.deadBirds,
-        warehouseId,
-      });
-    },
-    [editingCell, upsertAction],
-  );
-
-  const cancelEdit = useCallback(() => {
-    setEditingCell(null);
-  }, []);
+  const isSaving = saveAction.isPending;
 
   return (
     <div className="flex flex-col gap-4">
@@ -153,6 +249,15 @@ export function ProductionTable({ records, warehouseId }: ProductionTableProps) 
         />
         <ExportDataButton table={table} fileName="producao-ovos" />
       </div>
+
+      <PendingChangesBar
+        selectedCount={Object.keys(drafts).length}
+        changedCount={changedKeys.size}
+        hasInvalid={invalidKeys.size > 0}
+        isSaving={isSaving}
+        onCancel={clearSelection}
+        onConfirm={handleConfirm}
+      />
 
       <div className="overflow-hidden rounded-md border">
         <Table>
@@ -179,77 +284,60 @@ export function ProductionTable({ records, warehouseId }: ProductionTableProps) 
             {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id}>
-                  {/* Dia — somente leitura */}
-                  <TableCell>
-                    <span className="font-medium tabular-nums">
-                      {String(
-                        (row.original.date instanceof Date
-                          ? row.original.date
-                          : new Date(row.original.date)
-                        ).getDate(),
-                      ).padStart(2, "0")}
-                    </span>
+                  {/* Dia — somente leitura; destacado para não se confundir com os valores */}
+                  <TableCell className="bg-muted/60 w-px border-r whitespace-nowrap">
+                    <div className="flex items-baseline gap-1.5 px-1">
+                      <span className="text-primary text-base font-bold tabular-nums">
+                        {String(toRowDate(row.original).getDate()).padStart(2, "0")}
+                      </span>
+                      <span className="text-muted-foreground text-xs font-medium">
+                        {WEEKDAYS[toRowDate(row.original).getDay()]}
+                      </span>
+                    </div>
                   </TableCell>
 
-                  {/* Colunas editáveis */}
-                  {EDITABLE_COLUMNS.map((col) => {
-                    const isActive =
-                      editingCell?.rowId === row.id &&
-                      editingCell.column === col;
-
+                  {/* Colunas editáveis: clique seleciona/desmarca */}
+                  {editableColumns.map((col) => {
+                    const key = toCellKey(row.id, col);
+                    const value = getCellValue(row.original, col);
                     return (
-                      <TableCell
+                      <ProductionCell
                         key={col}
-                        className="cursor-pointer"
-                        onClick={() => {
-                          if (!isActive) {
-                            startEditing(
-                              row.id,
-                              col,
-                              row.original[col] as number,
-                            );
-                          }
-                        }}
-                      >
-                        {isActive ? (
-                          <Input
-                            autoFocus
-                            type="number"
-                            min={0}
-                            value={editingCell!.value}
-                            onChange={(e) =>
-                              setEditingCell((prev) =>
-                                prev
-                                  ? { ...prev, value: e.target.value }
-                                  : null,
-                              )
-                            }
-                            onBlur={() => saveEdit(row.original)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                saveEdit(row.original);
-                              }
-                              if (e.key === "Escape") cancelEdit();
-                            }}
-                            onClick={(e) => e.stopPropagation()}
-                            className="h-8 w-28"
-                          />
-                        ) : (
-                          <span>
-                            {(row.original[col] as number).toLocaleString(
-                              "pt-BR",
-                            )}
-                          </span>
-                        )}
-                      </TableCell>
+                        value={value}
+                        draft={drafts[key]}
+                        isChanged={changedKeys.has(key)}
+                        isInvalid={invalidKeys.has(key)}
+                        disabled={isSaving}
+                        onToggle={() => toggleCell(row.id, col, value)}
+                        onDraftChange={(value) => updateDraft(key, value)}
+                        onClearSelection={clearSelection}
+                      />
                     );
                   })}
+
+                  {/* Aves Mortas: soma dos galpões; clique abre a sheet */}
+                  <TableCell
+                    className={cn(
+                      "hover:bg-muted/50 cursor-pointer transition-colors select-none",
+                      deadBirdsDate === row.id &&
+                        "bg-primary/10 ring-primary ring-2 ring-inset",
+                    )}
+                    onClick={() => {
+                      if (!isSaving) setDeadBirdsDate(row.id);
+                    }}
+                  >
+                    <span>
+                      {row.original.deadBirds.toLocaleString("pt-BR")}
+                    </span>
+                  </TableCell>
                 </TableRow>
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={7} className="h-24 text-center">
+                <TableCell
+                  colSpan={editableColumns.length + 2}
+                  className="h-24 text-center"
+                >
                   Nenhum registro encontrado.
                 </TableCell>
               </TableRow>
@@ -257,6 +345,14 @@ export function ProductionTable({ records, warehouseId }: ProductionTableProps) 
           </TableBody>
         </Table>
       </div>
+
+      <DeadBirdsSheet
+        row={deadBirdsDate ? (recordsById.get(deadBirdsDate) ?? null) : null}
+        warehouses={warehouses}
+        onOpenChange={(open) => {
+          if (!open) setDeadBirdsDate(null);
+        }}
+      />
     </div>
   );
 }

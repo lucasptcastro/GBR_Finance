@@ -24,7 +24,6 @@ export async function GET(
     where: eq(salesTable.id, id),
     with: {
       customer: { columns: { name: true } },
-      warehouse: { columns: { name: true } },
       payments: { columns: { amountInCents: true } },
     },
   });
@@ -45,7 +44,6 @@ export async function GET(
     invoiceNumber: sale.invoiceNumber,
     date: sale.date,
     customerName: sale.customer?.name ?? null,
-    warehouseName: sale.warehouse.name,
     traysSold: sale.traysSold,
     pricePerTrayInCents: sale.pricePerTrayInCents,
     totalAmountInCents: sale.totalAmountInCents,

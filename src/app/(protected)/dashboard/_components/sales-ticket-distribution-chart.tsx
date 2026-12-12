@@ -45,8 +45,7 @@ const chartConfig = {
 export function SalesTicketDistributionChart({
   data,
 }: SalesTicketDistributionChartProps) {
-  const [selectedMetric, setSelectedMetric] =
-    useState<MetricKey>("salesCount");
+  const [selectedMetric, setSelectedMetric] = useState<MetricKey>("salesCount");
 
   const chartData = data.map((d) => ({
     label: d.label,

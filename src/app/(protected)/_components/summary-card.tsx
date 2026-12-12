@@ -17,15 +17,24 @@ export function SummaryCard({
   className,
 }: UserSummaryCardProps) {
   return (
-    <Card className={cn("bg-transparent", className)}>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <div className="flex items-center gap-4">
-          {icon}
-          <p className="text-muted-foreground">{title}</p>
-        </div>
+    // justify-between: valor sempre no rodapé, alinhado entre cards da mesma linha
+    <Card className={cn("min-w-0 justify-between bg-transparent", className)}>
+      <CardHeader className="flex flex-row items-center gap-3">
+        <div className="shrink-0">{icon}</div>
+        <p
+          className="text-muted-foreground line-clamp-2 min-w-0 text-sm leading-tight"
+          title={title}
+        >
+          {title}
+        </p>
       </CardHeader>
-      <CardContent>
-        <p className="text-2xl font-bold">{amount}</p>
+      <CardContent className="min-w-0">
+        <p
+          className="truncate text-2xl font-bold tabular-nums"
+          title={String(amount)}
+        >
+          {amount}
+        </p>
       </CardContent>
     </Card>
   );

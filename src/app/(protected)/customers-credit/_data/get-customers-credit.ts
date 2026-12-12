@@ -16,20 +16,15 @@ export interface CustomerCreditSummary {
     totalAmountInCents: number;
     paidAmountInCents: number;
     status: string;
-    warehouseName: string;
   }[];
 }
 
 export async function getCustomersCredit(): Promise<CustomerCreditSummary[]> {
   const pendingSales = await db.query.salesTable.findMany({
     where: (table, { and, eq, ne }) =>
-      and(
-        eq(table.paymentMethod, "crediary"),
-        ne(table.status, "paid"),
-      ),
+      and(eq(table.paymentMethod, "crediary"), ne(table.status, "paid")),
     with: {
       customer: { columns: { id: true, name: true } },
-      warehouse: { columns: { name: true } },
       payments: { columns: { amountInCents: true } },
     },
     orderBy: (t, { asc }) => [asc(t.date)],
@@ -61,7 +56,6 @@ export async function getCustomersCredit(): Promise<CustomerCreditSummary[]> {
         totalAmountInCents: sale.totalAmountInCents,
         paidAmountInCents,
         status: sale.status,
-        warehouseName: sale.warehouse.name,
       });
     } else {
       grouped.set(sale.customer.id, {
@@ -80,7 +74,6 @@ export async function getCustomersCredit(): Promise<CustomerCreditSummary[]> {
             totalAmountInCents: sale.totalAmountInCents,
             paidAmountInCents,
             status: sale.status,
-            warehouseName: sale.warehouse.name,
           },
         ],
       });

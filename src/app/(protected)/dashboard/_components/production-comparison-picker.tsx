@@ -58,8 +58,7 @@ export function ProductionComparisonPicker() {
       from:
         parseLocalDate(prodCompareFrom) ??
         startOfMonth(subMonths(new Date(), 1)),
-      to:
-        parseLocalDate(prodCompareTo) ?? endOfMonth(subMonths(new Date(), 1)),
+      to: parseLocalDate(prodCompareTo) ?? endOfMonth(subMonths(new Date(), 1)),
     }),
   );
 
@@ -148,7 +147,7 @@ export function ProductionComparisonPicker() {
         <Button
           variant="ghost"
           size="icon"
-          className="h-6 w-6 text-muted-foreground"
+          className="text-muted-foreground h-6 w-6"
           onClick={handleReset}
           title="Limpar comparação"
         >

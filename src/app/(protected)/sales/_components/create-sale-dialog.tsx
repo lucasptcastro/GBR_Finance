@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -38,7 +39,8 @@ import { Textarea } from "@/components/ui/textarea";
 
 export interface SaleFormData {
   customers: { id: string; name: string; nickname: string | null }[];
-  warehouses: { id: string; name: string }[];
+  /** Saldo atual de bandejas de ovos no estoque global */
+  eggTraysInStock: number;
   bankAccounts: { id: string; name: string; color: string }[];
 }
 
@@ -138,19 +140,23 @@ export function CreateSaleDialog({
             </Field>
 
             <Controller
-              name="warehouseId"
+              name="customerId"
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel>Galpão</FieldLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
+                  <FieldLabel>Cliente</FieldLabel>
+                  <Select
+                    onValueChange={field.onChange}
+                    value={field.value ?? ""}
+                  >
                     <SelectTrigger aria-invalid={fieldState.invalid}>
-                      <SelectValue placeholder="Selecione o galpão" />
+                      <SelectValue placeholder="Selecione o cliente" />
                     </SelectTrigger>
                     <SelectContent>
-                      {formData.warehouses.map((w) => (
-                        <SelectItem key={w.id} value={w.id}>
-                          {w.name}
+                      {formData.customers.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name}
+                          {c.nickname ? ` (${c.nickname})` : ""}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -163,32 +169,6 @@ export function CreateSaleDialog({
             />
           </div>
 
-          <Controller
-            name="customerId"
-            control={form.control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel>Cliente</FieldLabel>
-                <Select onValueChange={field.onChange} value={field.value ?? ""}>
-                  <SelectTrigger aria-invalid={fieldState.invalid}>
-                    <SelectValue placeholder="Selecione o cliente" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {formData.customers.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                        {c.nickname ? ` (${c.nickname})` : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
-                )}
-              </Field>
-            )}
-          />
-
           <div className="grid grid-cols-2 gap-4">
             <Field data-invalid={!!form.formState.errors.traysSold}>
               <FieldLabel>Quantidade de bandejas</FieldLabel>
@@ -199,6 +179,10 @@ export function CreateSaleDialog({
                 {...form.register("traysSold", { valueAsNumber: true })}
                 aria-invalid={!!form.formState.errors.traysSold}
               />
+              <FieldDescription>
+                Disponível no estoque:{" "}
+                {formData.eggTraysInStock.toLocaleString("pt-BR")} bandejas
+              </FieldDescription>
               {form.formState.errors.traysSold && (
                 <FieldError errors={[form.formState.errors.traysSold]} />
               )}
@@ -220,9 +204,7 @@ export function CreateSaleDialog({
                       value={field.value / 100}
                       onChange={(e) =>
                         field.onChange(
-                          Math.round(
-                            parseFloat(e.target.value || "0") * 100,
-                          ),
+                          Math.round(parseFloat(e.target.value || "0") * 100),
                         )
                       }
                     />

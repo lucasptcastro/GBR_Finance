@@ -44,11 +44,11 @@ export const deleteSale = protectedActionClient
       }
     }
 
-    // Deleta a venda (cascade remove os pagamentos)
+    // Deleta a venda (cascade remove os pagamentos e a baixa no estoque)
     await db.delete(salesTable).where(eq(salesTable.id, data.saleId));
 
     revalidatePath("/sales");
-    revalidatePath("/warehouses");
+    revalidatePath("/stock");
     revalidatePath("/bank-accounts");
     revalidatePath("/customers-credit");
   });

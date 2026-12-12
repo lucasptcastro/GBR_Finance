@@ -8,7 +8,6 @@ import { salesTable } from "@/db/schema";
 import { protectedActionClient } from "@/lib/next-safe-action";
 
 import type { MonthlySales } from "@/app/(protected)/dashboard/_data/get-monthly-sales-by-year";
-export type { MonthlySales };
 
 export const getDashboardMonthlySalesByYear = protectedActionClient
   .schema(z.object({ year: z.number() }))

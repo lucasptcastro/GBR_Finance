@@ -35,7 +35,6 @@ export function SalesTable({ sales, bankAccounts }: SalesTableProps) {
             <TableHead className="w-20">NF</TableHead>
             <TableHead>Data</TableHead>
             <TableHead>Cliente</TableHead>
-            <TableHead>Galpão</TableHead>
             <TableHead className="text-center">Bandejas</TableHead>
             <TableHead>Preço unit.</TableHead>
             <TableHead>Total</TableHead>

@@ -1,0 +1,1 @@
+ALTER TABLE "egg_production" ADD COLUMN "empty_trays_used" integer DEFAULT 0 NOT NULL;

@@ -1,7 +1,15 @@
-import { desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { birdBatchesTable, eggProductionTable } from "@/db/schema";
+import {
+  birdBatchesTable,
+  deadBirdsByWarehouseTable,
+  eggProductionTable,
+  productionItemUsageTable,
+  stockItemsTable,
+  warehousesTable,
+} from "@/db/schema";
+import { ensureEmptyTrayItem } from "@/lib/stock";
 
 export type EggProductionDisplayRow = {
   id?: string;
@@ -9,8 +17,28 @@ export type EggProductionDisplayRow = {
   traysProduced: number;
   eggsLeftover: number;
   crackedEggs: number;
-  feedUsed: number;
   deadBirds: number;
+  /** Consumo do dia por item do estoque: itemId -> quantidade */
+  items: Record<string, number>;
+  /** Aves mortas do dia por galpão: warehouseId -> quantidade */
+  deadBirdsByWarehouse: Record<string, number>;
+};
+
+/** Item do estoque que vira coluna de consumo diário */
+export type ProductionStockItem = {
+  id: string;
+  name: string;
+  unit: string;
+  category: "egg_tray" | "feed" | "packaging" | "other";
+  /** Itens de sistema (ex.: "empty_trays") têm posição fixa na tabela */
+  systemKey: string | null;
+};
+
+export type ProductionWarehouse = {
+  id: string;
+  name: string;
+  /** Aves vivas hoje: aves dos lotes menos todas as mortes registradas */
+  aliveBirds: number;
 };
 
 function toDate(value: Date | string): Date {
@@ -25,36 +53,8 @@ function toDate(value: Date | string): Date {
   );
 }
 
-/** month = "YYYY-MM". warehouseId = UUID. Falls back to current month if omitted. Requires warehouseId to return records. */
-export async function getEggProduction(month?: string, warehouseId?: string) {
-  if (!warehouseId) {
-    return {
-      records: [],
-      totalTraysThisMonth: 0,
-      totalEggsLeftoverThisMonth: 0,
-      totalCrackedEggsThisMonth: 0,
-      totalFeedUsedThisMonth: 0,
-      totalDeadBirdsThisMonth: 0,
-      currentBirdsCount: 0,
-    };
-  }
-
-  const [dbRecords, batchRows, deadRows] = await Promise.all([
-    db
-      .select()
-      .from(eggProductionTable)
-      .where(eq(eggProductionTable.warehouseId, warehouseId))
-      .orderBy(desc(eggProductionTable.date)),
-    db
-      .select({ quantity: birdBatchesTable.quantity })
-      .from(birdBatchesTable)
-      .where(eq(birdBatchesTable.warehouseId, warehouseId)),
-    db
-      .select({ deadBirds: eggProductionTable.deadBirds })
-      .from(eggProductionTable)
-      .where(eq(eggProductionTable.warehouseId, warehouseId)),
-  ]);
-
+/** month = "YYYY-MM". Falls back to current month if omitted. */
+export async function getEggProduction(month?: string) {
   const now = new Date();
   let targetYear: number;
   let targetMonth: number; // 0-indexed
@@ -67,6 +67,121 @@ export async function getEggProduction(month?: string, warehouseId?: string) {
     targetYear = now.getFullYear();
     targetMonth = now.getMonth();
   }
+
+  // Limites do mês em UTC (mesma convenção das gravações)
+  const monthStart = new Date(Date.UTC(targetYear, targetMonth, 1));
+  const monthEnd = new Date(Date.UTC(targetYear, targetMonth + 1, 0));
+
+  // Garante a coluna de bandejas vazias desde o primeiro acesso
+  await ensureEmptyTrayItem(db);
+
+  const [
+    dbRecords,
+    warehouseRows,
+    birdsByWarehouse,
+    deadByWarehouseAllTime,
+    deadByWarehouseRows,
+    stockItems,
+    usageRows,
+  ] = await Promise.all([
+    db
+      .select()
+      .from(eggProductionTable)
+      .where(
+        and(
+          gte(eggProductionTable.date, monthStart),
+          lte(eggProductionTable.date, monthEnd),
+        ),
+      )
+      .orderBy(desc(eggProductionTable.date)),
+    db
+      .select({ id: warehousesTable.id, name: warehousesTable.name })
+      .from(warehousesTable)
+      .orderBy(asc(warehousesTable.name)),
+    db
+      .select({
+        warehouseId: birdBatchesTable.warehouseId,
+        total: sql<number>`coalesce(sum(${birdBatchesTable.quantity}), 0)::int`,
+      })
+      .from(birdBatchesTable)
+      .groupBy(birdBatchesTable.warehouseId),
+    db
+      .select({
+        warehouseId: deadBirdsByWarehouseTable.warehouseId,
+        total: sql<number>`coalesce(sum(${deadBirdsByWarehouseTable.quantity}), 0)::int`,
+      })
+      .from(deadBirdsByWarehouseTable)
+      .groupBy(deadBirdsByWarehouseTable.warehouseId),
+    db
+      .select({
+        date: deadBirdsByWarehouseTable.date,
+        warehouseId: deadBirdsByWarehouseTable.warehouseId,
+        quantity: deadBirdsByWarehouseTable.quantity,
+      })
+      .from(deadBirdsByWarehouseTable)
+      .where(
+        and(
+          gte(deadBirdsByWarehouseTable.date, monthStart),
+          lte(deadBirdsByWarehouseTable.date, monthEnd),
+        ),
+      ),
+    db
+      .select({
+        id: stockItemsTable.id,
+        name: stockItemsTable.name,
+        unit: stockItemsTable.unit,
+        category: stockItemsTable.category,
+        systemKey: stockItemsTable.systemKey,
+      })
+      .from(stockItemsTable)
+      .where(eq(stockItemsTable.usedInProduction, true))
+      .orderBy(asc(stockItemsTable.name)),
+    db
+      .select({
+        date: productionItemUsageTable.date,
+        itemId: productionItemUsageTable.itemId,
+        quantity: productionItemUsageTable.quantity,
+      })
+      .from(productionItemUsageTable)
+      .where(
+        and(
+          gte(productionItemUsageTable.date, monthStart),
+          lte(productionItemUsageTable.date, monthEnd),
+        ),
+      ),
+  ]);
+
+  const dateKey = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+  // Aves mortas por galpão, indexadas pelo dia "YYYY-MM-DD"
+  const deadByWarehouseByDate = new Map<string, Record<string, number>>();
+  for (const r of deadByWarehouseRows) {
+    const key = dateKey(toDate(r.date));
+    const byWarehouse = deadByWarehouseByDate.get(key) ?? {};
+    byWarehouse[r.warehouseId] = r.quantity;
+    deadByWarehouseByDate.set(key, byWarehouse);
+  }
+
+  // Consumo de itens do estoque, indexado pelo dia "YYYY-MM-DD"
+  const usageByDate = new Map<string, Record<string, number>>();
+  for (const r of usageRows) {
+    const key = dateKey(toDate(r.date));
+    const byItem = usageByDate.get(key) ?? {};
+    byItem[r.itemId] = r.quantity;
+    usageByDate.set(key, byItem);
+  }
+
+  const birdsTotals = new Map(
+    birdsByWarehouse.map((r) => [r.warehouseId, r.total]),
+  );
+  const deadTotals = new Map(
+    deadByWarehouseAllTime.map((r) => [r.warehouseId, r.total]),
+  );
+  const warehouses: ProductionWarehouse[] = warehouseRows.map((w) => ({
+    ...w,
+    aliveBirds: (birdsTotals.get(w.id) ?? 0) - (deadTotals.get(w.id) ?? 0),
+  }));
 
   // Index existing records for the target month by date key "YYYY-MM-DD"
   const recordsByDate = new Map<string, (typeof dbRecords)[0]>();
@@ -93,8 +208,9 @@ export async function getEggProduction(month?: string, warehouseId?: string) {
         traysProduced: existing.traysProduced,
         eggsLeftover: existing.eggsLeftover,
         crackedEggs: existing.crackedEggs,
-        feedUsed: existing.feedUsed,
         deadBirds: existing.deadBirds,
+        items: usageByDate.get(key) ?? {},
+        deadBirdsByWarehouse: deadByWarehouseByDate.get(key) ?? {},
       });
     } else {
       targetMonthRows.push({
@@ -102,8 +218,10 @@ export async function getEggProduction(month?: string, warehouseId?: string) {
         traysProduced: 0,
         eggsLeftover: 0,
         crackedEggs: 0,
-        feedUsed: 0,
         deadBirds: 0,
+        // Consumo pode existir sem registro de produção no dia
+        items: usageByDate.get(key) ?? {},
+        deadBirdsByWarehouse: deadByWarehouseByDate.get(key) ?? {},
       });
     }
   }
@@ -126,8 +244,12 @@ export async function getEggProduction(month?: string, warehouseId?: string) {
     (sum, r) => sum + r.crackedEggs,
     0,
   );
-  const totalFeedUsedThisMonth = realRows.reduce(
-    (sum, r) => sum + r.feedUsed,
+  // Rações usadas = soma dos itens de categoria ração no mês
+  const feedItemIds = new Set(
+    stockItems.filter((i) => i.category === "feed").map((i) => i.id),
+  );
+  const totalFeedUsedThisMonth = usageRows.reduce(
+    (sum, r) => (feedItemIds.has(r.itemId) ? sum + r.quantity : sum),
     0,
   );
   const totalDeadBirdsThisMonth = realRows.reduce(
@@ -135,9 +257,8 @@ export async function getEggProduction(month?: string, warehouseId?: string) {
     0,
   );
 
-  const totalBirdsFromBatches = batchRows.reduce((s, r) => s + r.quantity, 0);
-  const totalDeadBirdsAllTime = deadRows.reduce((s, r) => s + r.deadBirds, 0);
-  const currentBirdsCount = totalBirdsFromBatches - totalDeadBirdsAllTime;
+  // Aves vivas em todos os galpões
+  const currentBirdsCount = warehouses.reduce((s, w) => s + w.aliveBirds, 0);
 
   return {
     records: targetMonthRows,
@@ -147,5 +268,7 @@ export async function getEggProduction(month?: string, warehouseId?: string) {
     totalFeedUsedThisMonth,
     totalDeadBirdsThisMonth,
     currentBirdsCount,
+    warehouses,
+    stockItems: stockItems as ProductionStockItem[],
   };
 }

@@ -24,12 +24,10 @@ import { auth } from "@/lib/auth";
 import { SummaryCard } from "../_components/summary-card";
 import { MonthSelector } from "./_components/month-selector";
 import { ProductionTable } from "./_components/production-table";
-import { WarehouseSelector } from "./_components/warehouse-selector";
 import { getEggProduction } from "./_data/get-egg-production";
-import { getWarehousesList } from "./_data/get-warehouses-list";
 
 interface ProductionPageProps {
-  searchParams: Promise<{ month?: string; warehouse?: string }>;
+  searchParams: Promise<{ month?: string }>;
 }
 
 export default async function ProductionPage({
@@ -43,18 +41,9 @@ export default async function ProductionPage({
     redirect("/");
   }
 
-  const { month, warehouse } = await searchParams;
+  const { month } = await searchParams;
 
-  const warehouses = await getWarehousesList();
-
-  if (!warehouse && warehouses.length > 0) {
-    const params = new URLSearchParams();
-    params.set("warehouse", warehouses[0].id);
-    if (month) params.set("month", month);
-    redirect(`/production?${params.toString()}`);
-  }
-
-  const productionData = await getEggProduction(month, warehouse);
+  const productionData = await getEggProduction(month);
 
   const {
     records,
@@ -64,11 +53,13 @@ export default async function ProductionPage({
     totalFeedUsedThisMonth,
     totalDeadBirdsThisMonth,
     currentBirdsCount,
+    warehouses,
+    stockItems,
   } = productionData;
 
   const summary = [
     {
-      title: "Bandejas no Mês",
+      title: "Bandejas Produzidas",
       amount: totalTraysThisMonth.toLocaleString("pt-BR"),
       icon: (
         <div className="rounded-sm bg-green-500/10 p-1.5">
@@ -77,7 +68,7 @@ export default async function ProductionPage({
       ),
     },
     {
-      title: "Ovos Sobrados no Mês",
+      title: "Ovos Sobra",
       amount: totalEggsLeftoverThisMonth.toLocaleString("pt-BR"),
       icon: (
         <div className="rounded-sm bg-yellow-500/10 p-1.5">
@@ -86,7 +77,7 @@ export default async function ProductionPage({
       ),
     },
     {
-      title: "Ovos Trincados no Mês",
+      title: "Ovos Trincados",
       amount: totalCrackedEggsThisMonth.toLocaleString("pt-BR"),
       icon: (
         <div className="rounded-sm bg-orange-500/10 p-1.5">
@@ -95,7 +86,7 @@ export default async function ProductionPage({
       ),
     },
     {
-      title: "Rações Usadas no Mês",
+      title: "Rações Usadas",
       amount: totalFeedUsedThisMonth.toLocaleString("pt-BR"),
       icon: (
         <div className="rounded-sm bg-lime-500/10 p-1.5">
@@ -104,7 +95,7 @@ export default async function ProductionPage({
       ),
     },
     {
-      title: "Aves Mortas no Mês",
+      title: "Aves Mortas",
       amount: totalDeadBirdsThisMonth.toLocaleString("pt-BR"),
       icon: (
         <div className="rounded-sm bg-red-500/10 p-1.5">
@@ -113,7 +104,7 @@ export default async function ProductionPage({
       ),
     },
     {
-      title: "Aves no Galpão",
+      title: "Aves Vivas",
       amount: currentBirdsCount.toLocaleString("pt-BR"),
       icon: (
         <div className="rounded-sm bg-blue-500/10 p-1.5">
@@ -147,23 +138,23 @@ export default async function ProductionPage({
           <PageDescription>
             <span className="text-muted-foreground font-sans font-medium">
               Registre e acompanhe a produção diária de ovos, incluindo
-              bandejas, perdas e consumo de ração
+              bandejas, perdas e consumo dos itens do estoque
             </span>
           </PageDescription>
         </PageHeaderContent>
         <PageActions>
           <div className="flex w-full items-center justify-end gap-3">
-            <WarehouseSelector warehouses={warehouses} />
             <MonthSelector />
           </div>
         </PageActions>
       </PageHeader>
 
       <PageContent>
-        <div className="grid w-full grid-cols-1 gap-6 min-[500px]:grid-cols-2 min-[750px]:grid-cols-3 min-[1100px]:grid-cols-6">
+        {/* auto-fit: quantos cards couberem por linha (mín. ~152px), sem breakpoints fixos */}
+        <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-4">
           {summary.map((item) => (
             <SummaryCard
-              className="gap-2 py-4"
+              className="gap-3 py-4"
               key={item.title}
               icon={item.icon}
               title={item.title}
@@ -173,15 +164,13 @@ export default async function ProductionPage({
         </div>
 
         <div className="flex flex-col space-y-6 overflow-hidden">
-          {!warehouse ? (
-            <div className="text-muted-foreground flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed py-16">
-              <p className="text-sm font-medium">
-                Selecione um galpão para ver os dados de produção.
-              </p>
-            </div>
-          ) : (
-            <ProductionTable records={records} warehouseId={warehouse} />
-          )}
+          {/* key: trocar o mês remonta a tabela e descarta a seleção */}
+          <ProductionTable
+            key={month ?? ""}
+            records={records}
+            warehouses={warehouses}
+            stockItems={stockItems}
+          />
         </div>
       </PageContent>
     </PageContainer>

@@ -166,7 +166,6 @@ export interface InvoicePdfData {
   invoiceNumber: number;
   date: Date;
   customerName: string | null;
-  warehouseName: string;
   traysSold: number;
   pricePerTrayInCents: number;
   totalAmountInCents: number;

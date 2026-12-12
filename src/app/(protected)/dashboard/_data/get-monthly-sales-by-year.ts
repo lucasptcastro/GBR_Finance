@@ -25,12 +25,7 @@ export async function getMonthlySalesByYear(
       salesCount: sql<number>`count(*)::int`,
     })
     .from(salesTable)
-    .where(
-      and(
-        gte(salesTable.date, startDate),
-        lt(salesTable.date, endDate),
-      ),
-    )
+    .where(and(gte(salesTable.date, startDate), lt(salesTable.date, endDate)))
     .groupBy(sql`to_char(${salesTable.date}, 'MM')`)
     .orderBy(sql`to_char(${salesTable.date}, 'MM')`);
 

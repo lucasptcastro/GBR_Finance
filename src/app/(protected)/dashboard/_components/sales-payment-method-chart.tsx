@@ -15,13 +15,7 @@ interface SalesPaymentMethodChartProps {
   data: SalesByPaymentMethod[];
 }
 
-const COLORS = [
-  "var(--primary)",
-  "#84cc16",
-  "#f97316",
-  "#06b6d4",
-  "#8b5cf6",
-];
+const COLORS = ["var(--primary)", "#84cc16", "#f97316", "#06b6d4", "#8b5cf6"];
 
 export function SalesPaymentMethodChart({
   data,
@@ -38,7 +32,7 @@ export function SalesPaymentMethodChart({
           </div>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-muted-foreground text-sm">
             Nenhuma venda registrada.
           </p>
         </CardContent>
@@ -66,7 +60,10 @@ export function SalesPaymentMethodChart({
         </div>
       </CardHeader>
       <CardContent className="flex flex-col items-center gap-6">
-        <ChartContainer config={chartConfig} className="h-[240px] w-[240px] shrink-0">
+        <ChartContainer
+          config={chartConfig}
+          className="h-[240px] w-[240px] shrink-0"
+        >
           <PieChart>
             <Pie
               data={data}
@@ -90,12 +87,13 @@ export function SalesPaymentMethodChart({
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const item = payload[0];
-                const pct = total > 0
-                  ? ((Number(item.value) / total) * 100).toFixed(1)
-                  : "0";
+                const pct =
+                  total > 0
+                    ? ((Number(item.value) / total) * 100).toFixed(1)
+                    : "0";
                 return (
-                  <div className="rounded-lg border bg-background p-3 shadow-md text-sm">
-                    <p className="font-semibold mb-1">{item.name}</p>
+                  <div className="bg-background rounded-lg border p-3 text-sm shadow-md">
+                    <p className="mb-1 font-semibold">{item.name}</p>
                     <p className="text-muted-foreground">
                       {Number(item.value).toLocaleString("pt-BR", {
                         style: "currency",
@@ -112,7 +110,7 @@ export function SalesPaymentMethodChart({
             />
           </PieChart>
         </ChartContainer>
-        <div className="flex flex-col gap-2 w-full">
+        <div className="flex w-full flex-col gap-2">
           {data.map((entry, index) => {
             const pct =
               total > 0
@@ -125,7 +123,7 @@ export function SalesPaymentMethodChart({
               >
                 <div className="flex items-center gap-2">
                   <span
-                    className="h-2.5 w-2.5 rounded-full shrink-0"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: COLORS[index % COLORS.length] }}
                   />
                   <span className="text-muted-foreground">
@@ -133,9 +131,7 @@ export function SalesPaymentMethodChart({
                   </span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="text-xs text-muted-foreground">
-                    {pct}%
-                  </span>
+                  <span className="text-muted-foreground text-xs">{pct}%</span>
                   <span className="font-semibold">
                     {(entry.totalAmountInCents / 100).toLocaleString("pt-BR", {
                       style: "currency",

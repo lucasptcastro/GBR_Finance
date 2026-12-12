@@ -52,10 +52,7 @@ export default async function CustomersCreditPage() {
         )}
       </div>
 
-      <CustomersCreditTable
-        customers={customers}
-        bankAccounts={bankAccounts}
-      />
+      <CustomersCreditTable customers={customers} bankAccounts={bankAccounts} />
     </div>
   );
 }
