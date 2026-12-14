@@ -114,7 +114,7 @@ export function UpsertBatchDialog({
   };
 
   return (
-    <DialogContent>
+    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
       <DialogHeader>
         <DialogTitle>
           {isEditing ? "Editar Lote" : "Novo Lote de Aves"}
@@ -142,7 +142,7 @@ export function UpsertBatchDialog({
           )}
         </Field>
 
-        <FieldGroup className="grid w-full grid-cols-2 gap-4">
+        <FieldGroup className="grid w-full grid-cols-1 items-start gap-4 sm:grid-cols-2">
           <Field data-invalid={!!form.formState.errors.quantity}>
             <FieldLabel>Quantidade de Aves</FieldLabel>
             <Input

@@ -12,6 +12,7 @@ import { createSale } from "@/actions/create-sale";
 import type { CreateSaleSchema } from "@/actions/create-sale/schema";
 import { createSaleSchema } from "@/actions/create-sale/schema";
 import { Button } from "@/components/ui/button";
+import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import {
   DialogClose,
   DialogContent,
@@ -75,6 +76,24 @@ export function CreateSaleDialog({
       notes: "",
     },
   });
+
+  const customerOptions: ComboboxOption[] = formData.customers.map((c) => ({
+    value: c.id,
+    label: c.nickname ? `${c.name} (${c.nickname})` : c.name,
+  }));
+
+  const bankAccountOptions: ComboboxOption[] = formData.bankAccounts.map(
+    (b) => ({
+      value: b.id,
+      label: b.name,
+      icon: (
+        <span
+          className="inline-block size-3 shrink-0 rounded-full"
+          style={{ backgroundColor: b.color }}
+        />
+      ),
+    }),
+  );
 
   const paymentMethod = form.watch("paymentMethod");
   const isCrediary = paymentMethod === "crediary";
@@ -145,22 +164,15 @@ export function CreateSaleDialog({
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel>Cliente</FieldLabel>
-                  <Select
+                  <Combobox
+                    options={customerOptions}
+                    value={field.value}
                     onValueChange={field.onChange}
-                    value={field.value ?? ""}
-                  >
-                    <SelectTrigger aria-invalid={fieldState.invalid}>
-                      <SelectValue placeholder="Selecione o cliente" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {formData.customers.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.name}
-                          {c.nickname ? ` (${c.nickname})` : ""}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    placeholder="Selecione o cliente"
+                    searchPlaceholder="Buscar cliente..."
+                    emptyMessage="Nenhum cliente encontrado."
+                    aria-invalid={fieldState.invalid}
+                  />
                   {fieldState.invalid && (
                     <FieldError errors={[fieldState.error]} />
                   )}
@@ -251,25 +263,15 @@ export function CreateSaleDialog({
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel>Conta bancária</FieldLabel>
-                  <Select
+                  <Combobox
+                    options={bankAccountOptions}
+                    value={field.value}
                     onValueChange={field.onChange}
-                    value={field.value ?? ""}
-                  >
-                    <SelectTrigger aria-invalid={fieldState.invalid}>
-                      <SelectValue placeholder="Selecione a conta" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {formData.bankAccounts.map((b) => (
-                        <SelectItem key={b.id} value={b.id}>
-                          <span
-                            className="mr-2 inline-block h-3 w-3 rounded-full"
-                            style={{ backgroundColor: b.color }}
-                          />
-                          {b.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    placeholder="Selecione a conta"
+                    searchPlaceholder="Buscar conta..."
+                    emptyMessage="Nenhuma conta encontrada."
+                    aria-invalid={fieldState.invalid}
+                  />
                   {fieldState.invalid && (
                     <FieldError errors={[fieldState.error]} />
                   )}

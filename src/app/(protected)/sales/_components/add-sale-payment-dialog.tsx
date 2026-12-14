@@ -12,6 +12,7 @@ import { addSalePayment } from "@/actions/add-sale-payment";
 import type { AddSalePaymentSchema } from "@/actions/add-sale-payment/schema";
 import { addSalePaymentSchema } from "@/actions/add-sale-payment/schema";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import {
   Dialog,
   DialogClose,
@@ -201,25 +202,24 @@ export function AddSalePaymentDialog({
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel>Conta bancária</FieldLabel>
-                  <Select
+                  <Combobox
+                    options={bankAccounts.map((b) => ({
+                      value: b.id,
+                      label: b.name,
+                      icon: (
+                        <span
+                          className="inline-block size-3 shrink-0 rounded-full"
+                          style={{ backgroundColor: b.color }}
+                        />
+                      ),
+                    }))}
+                    value={field.value}
                     onValueChange={field.onChange}
-                    value={field.value ?? ""}
-                  >
-                    <SelectTrigger aria-invalid={fieldState.invalid}>
-                      <SelectValue placeholder="Selecione a conta" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {bankAccounts.map((b) => (
-                        <SelectItem key={b.id} value={b.id}>
-                          <span
-                            className="mr-2 inline-block h-3 w-3 rounded-full"
-                            style={{ backgroundColor: b.color }}
-                          />
-                          {b.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    placeholder="Selecione a conta"
+                    searchPlaceholder="Buscar conta..."
+                    emptyMessage="Nenhuma conta encontrada."
+                    aria-invalid={fieldState.invalid}
+                  />
                   {fieldState.invalid && (
                     <FieldError errors={[fieldState.error]} />
                   )}

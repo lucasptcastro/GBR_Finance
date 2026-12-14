@@ -2,13 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 
 import type { WarehouseListItem } from "../../production/_data/get-warehouses-list";
 
@@ -38,17 +32,14 @@ export function WarehouseSelector({ warehouses }: WarehouseSelectorProps) {
   }
 
   return (
-    <Select value={current} onValueChange={navigate}>
-      <SelectTrigger className="w-52">
-        <SelectValue placeholder="Selecione um galpão" />
-      </SelectTrigger>
-      <SelectContent>
-        {warehouses.map((w) => (
-          <SelectItem key={w.id} value={w.id}>
-            {w.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <Combobox
+      options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
+      value={current}
+      onValueChange={navigate}
+      placeholder="Selecione um galpão"
+      searchPlaceholder="Buscar galpão..."
+      emptyMessage="Nenhum galpão encontrado."
+      className="w-52"
+    />
   );
 }
