@@ -1,7 +1,8 @@
-import { desc } from "drizzle-orm";
+import { and, desc, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { salesTable } from "@/db/schema";
+import { ISO_DATE } from "@/lib/resolve-date-range-params";
 
 export type SaleWithRelations = typeof salesTable.$inferSelect & {
   customer: { id: string; name: string } | null;
@@ -16,8 +17,26 @@ export type SaleWithRelations = typeof salesTable.$inferSelect & {
   }[];
 };
 
-export async function getSales(): Promise<SaleWithRelations[]> {
+/**
+ * Vendas cujo `date` está entre `from` e `to` (inclusive), no formato YYYY-MM-DD.
+ * A comparação é feita como `date` no Postgres: sem conversão de fuso horário.
+ */
+export async function getSales({
+  from,
+  to,
+}: {
+  from: string;
+  to: string;
+}): Promise<SaleWithRelations[]> {
+  if (!ISO_DATE.test(from) || !ISO_DATE.test(to)) {
+    throw new Error("Período inválido: use o formato YYYY-MM-DD");
+  }
+
   const sales = await db.query.salesTable.findMany({
+    where: and(
+      sql`${salesTable.date} >= ${from}::date`,
+      sql`${salesTable.date} <= ${to}::date`,
+    ),
     with: {
       customer: {
         columns: { id: true, name: true },

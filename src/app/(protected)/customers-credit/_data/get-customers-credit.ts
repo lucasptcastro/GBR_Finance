@@ -1,86 +1,68 @@
+import { and, asc, eq, ne, sql } from "drizzle-orm";
+
 import { db } from "@/db";
 import { salesTable } from "@/db/schema";
+import { ISO_DATE } from "@/lib/resolve-date-range-params";
 
-export interface CustomerCreditSummary {
+export interface CreditSale {
+  id: string;
+  invoiceNumber: number;
+  date: Date;
+  traysSold: number;
+  totalAmountInCents: number;
+  paidAmountInCents: number;
+  status: string;
   customerId: string;
   customerName: string;
-  totalOwedInCents: number;
-  totalPaidInCents: number;
-  remainingInCents: number;
-  salesCount: number;
-  pendingSales: {
-    id: string;
-    invoiceNumber: number;
-    date: Date;
-    traysSold: number;
-    totalAmountInCents: number;
-    paidAmountInCents: number;
-    status: string;
-  }[];
 }
 
-export async function getCustomersCredit(): Promise<CustomerCreditSummary[]> {
+/**
+ * Vendas em crediário ainda não quitadas, com data entre `from` e `to`
+ * (YYYY-MM-DD, inclusive). Vendas sem cliente ficam de fora.
+ */
+export async function getCreditSales({
+  from,
+  to,
+}: {
+  from: string;
+  to: string;
+}): Promise<CreditSale[]> {
+  if (!ISO_DATE.test(from) || !ISO_DATE.test(to)) {
+    throw new Error("Período inválido: use o formato YYYY-MM-DD");
+  }
+
   const pendingSales = await db.query.salesTable.findMany({
-    where: (table, { and, eq, ne }) =>
-      and(eq(table.paymentMethod, "crediary"), ne(table.status, "paid")),
+    where: and(
+      eq(salesTable.paymentMethod, "crediary"),
+      ne(salesTable.status, "paid"),
+      sql`${salesTable.date} >= ${from}::date`,
+      sql`${salesTable.date} <= ${to}::date`,
+    ),
     with: {
       customer: { columns: { id: true, name: true } },
       payments: { columns: { amountInCents: true } },
     },
-    orderBy: (t, { asc }) => [asc(t.date)],
+    orderBy: [asc(salesTable.date)],
   });
 
-  const grouped = new Map<string, CustomerCreditSummary>();
-
-  for (const sale of pendingSales) {
-    if (!sale.customer) continue;
-
-    const paidAmountInCents = sale.payments.reduce(
-      (sum, p) => sum + p.amountInCents,
-      0,
-    );
-    const remainingInCents = sale.totalAmountInCents - paidAmountInCents;
-
-    const existing = grouped.get(sale.customer.id);
-
-    if (existing) {
-      existing.totalOwedInCents += sale.totalAmountInCents;
-      existing.totalPaidInCents += paidAmountInCents;
-      existing.remainingInCents += remainingInCents;
-      existing.salesCount += 1;
-      existing.pendingSales.push({
-        id: sale.id,
-        invoiceNumber: sale.invoiceNumber,
-        date: sale.date,
-        traysSold: sale.traysSold,
-        totalAmountInCents: sale.totalAmountInCents,
-        paidAmountInCents,
-        status: sale.status,
-      });
-    } else {
-      grouped.set(sale.customer.id, {
-        customerId: sale.customer.id,
-        customerName: sale.customer.name,
-        totalOwedInCents: sale.totalAmountInCents,
-        totalPaidInCents: paidAmountInCents,
-        remainingInCents,
-        salesCount: 1,
-        pendingSales: [
+  return pendingSales.flatMap((sale) =>
+    sale.customer
+      ? [
           {
             id: sale.id,
             invoiceNumber: sale.invoiceNumber,
             date: sale.date,
             traysSold: sale.traysSold,
             totalAmountInCents: sale.totalAmountInCents,
-            paidAmountInCents,
+            paidAmountInCents: sale.payments.reduce(
+              (sum, p) => sum + p.amountInCents,
+              0,
+            ),
             status: sale.status,
+            customerId: sale.customer.id,
+            customerName: sale.customer.name,
           },
-        ],
-      });
-    }
-  }
-
-  return Array.from(grouped.values()).sort(
-    (a, b) => b.remainingInCents - a.remainingInCents,
+        ]
+      : [],
   );
 }
