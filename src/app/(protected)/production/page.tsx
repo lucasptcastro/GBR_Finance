@@ -1,4 +1,13 @@
-import { Bird, Egg, EggOff, LayoutGrid, Wheat } from "lucide-react";
+import {
+  ArrowRightFromLine,
+  ArrowRightToLine,
+  Bird,
+  Egg,
+  EggOff,
+  Layers,
+  LayoutGrid,
+  Wheat,
+} from "lucide-react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -19,6 +28,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { getEggTrayMonthlyBalance } from "@/data/get-egg-tray-monthly-balance";
 import { auth } from "@/lib/auth";
 
 import { SummaryCard } from "../_components/summary-card";
@@ -43,7 +53,17 @@ export default async function ProductionPage({
 
   const { month } = await searchParams;
 
-  const productionData = await getEggProduction(month);
+  // Mesmo fallback de getEggProduction: sem parâmetro, mês atual
+  const now = new Date();
+  const [targetYear, targetMonth] = month
+    ? month.split("-").map(Number)
+    : [now.getFullYear(), now.getMonth() + 1];
+
+  const [productionData, eggTrayMonths] = await Promise.all([
+    getEggProduction(month),
+    getEggTrayMonthlyBalance(targetYear),
+  ]);
+  const eggTrayMonth = eggTrayMonths[targetMonth - 1];
 
   const {
     records,
@@ -114,6 +134,37 @@ export default async function ProductionPage({
     },
   ];
 
+  // Sobra de bandejas: o que sobra no fim do mês passa para o mês seguinte
+  const eggTraySummary = [
+    {
+      title: "Sobra do mês anterior",
+      amount: eggTrayMonth.opening.toLocaleString("pt-BR"),
+      icon: (
+        <div className="rounded-sm bg-sky-500/10 p-1.5">
+          <ArrowRightToLine size={16} className="text-sky-500" />
+        </div>
+      ),
+    },
+    {
+      title: "Bandejas disponíveis no mês",
+      amount: eggTrayMonth.available.toLocaleString("pt-BR"),
+      icon: (
+        <div className="rounded-sm bg-violet-500/10 p-1.5">
+          <Layers size={16} className="text-violet-500" />
+        </div>
+      ),
+    },
+    {
+      title: "Sobra para o próximo mês",
+      amount: eggTrayMonth.closing.toLocaleString("pt-BR"),
+      icon: (
+        <div className="rounded-sm bg-amber-500/10 p-1.5">
+          <ArrowRightFromLine size={16} className="text-amber-500" />
+        </div>
+      ),
+    },
+  ];
+
   return (
     <PageContainer>
       <PageHeader>
@@ -161,6 +212,23 @@ export default async function ProductionPage({
               amount={item.amount}
             />
           ))}
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <h2 className="text-muted-foreground text-sm font-semibold">
+            Estoque de bandejas no mês
+          </h2>
+          <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-4">
+            {eggTraySummary.map((item) => (
+              <SummaryCard
+                className="gap-3 py-4"
+                key={item.title}
+                icon={item.icon}
+                title={item.title}
+                amount={item.amount}
+              />
+            ))}
+          </div>
         </div>
 
         <div className="flex flex-col space-y-6 overflow-hidden">

@@ -8,14 +8,18 @@ import type { WarehouseListItem } from "../../production/_data/get-warehouses-li
 
 interface WarehouseSelectorProps {
   warehouses: WarehouseListItem[];
+  selectedWarehouseId?: string;
 }
 
-export function WarehouseSelector({ warehouses }: WarehouseSelectorProps) {
+export function WarehouseSelector({
+  warehouses,
+  selectedWarehouseId,
+}: WarehouseSelectorProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const current = searchParams.get("warehouse") ?? "";
+  const current = selectedWarehouseId ?? searchParams.get("warehouse") ?? "";
 
   const navigate = (warehouseId: string) => {
     const params = new URLSearchParams(searchParams.toString());

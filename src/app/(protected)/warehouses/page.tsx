@@ -55,20 +55,17 @@ export default async function WarehousesPage({
     getWarehouses(),
   ]);
 
-  if (!warehouse && warehousesList.length > 0) {
-    const params = new URLSearchParams();
-    params.set("warehouse", warehousesList[0].id);
-    if (from) params.set("from", from);
-    if (to) params.set("to", to);
-    redirect(`/warehouses?${params.toString()}`);
-  }
+  // Sem galpão na URL, usa o primeiro da lista. Não redireciona: um redirect
+  // depois do loading.tsx já ter sido enviado vira redirect no cliente e deixa
+  // a tela vazia até a segunda navegação terminar.
+  const selectedWarehouseId = warehouse ?? warehousesList[0]?.id;
 
   const selectedWarehouseName = warehousesList.find(
-    (w) => w.id === warehouse,
+    (w) => w.id === selectedWarehouseId,
   )?.name;
 
-  const summary = warehouse
-    ? await getWarehouseSummaryByDateRange(warehouse, from, to)
+  const summary = selectedWarehouseId
+    ? await getWarehouseSummaryByDateRange(selectedWarehouseId, from, to)
     : null;
 
   return (
@@ -102,14 +99,17 @@ export default async function WarehousesPage({
         <PageActions>
           <div className="flex w-full flex-col items-end justify-end gap-3 sm:flex-row">
             <RangeDatePicker />
-            <WarehouseSelector warehouses={warehousesList} />
+            <WarehouseSelector
+              warehouses={warehousesList}
+              selectedWarehouseId={selectedWarehouseId}
+            />
             <AddWarehouseButton />
           </div>
         </PageActions>
       </PageHeader>
 
       <PageContent>
-        {warehouse && summary && (
+        {selectedWarehouseId && summary && (
           <div className="mb-6 grid w-full grid-cols-1 gap-6 min-[500px]:grid-cols-2 min-[750px]:grid-cols-3 min-[1100px]:grid-cols-4 min-[1400px]:grid-cols-5">
             {/* Aves do galpão selecionado. Ração e ovos ficam no Estoque. */}
             <div className="flex flex-col gap-2">
